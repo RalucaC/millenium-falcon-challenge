@@ -1,0 +1,4 @@
+{
+  "odds": 0,
+  "note": "Impossible: the fastest path (Tatooine -> Hoth -> Endor) needs 6 + 1 refuel + 1 = 8 days, countdown is 7. Early exit: countdown < min_total_days (8)."
+}

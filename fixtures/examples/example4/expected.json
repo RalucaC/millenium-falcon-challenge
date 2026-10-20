@@ -1,0 +1,17 @@
+{
+  "odds": 100,
+  "plans": [
+    [
+      "Travel from Tatooine to Dagobah, refuel on Dagobah",
+      "Wait for 1 day on Dagobah",
+      "Travel from Dagobah to Hoth",
+      "Travel from Hoth to Endor"
+    ],
+    [
+      "Wait for 1 day on Tatooine",
+      "Travel from Tatooine to Dagobah, refuel on Dagobah",
+      "Travel from Dagobah to Hoth",
+      "Travel from Hoth to Endor"
+    ]
+  ]
+}

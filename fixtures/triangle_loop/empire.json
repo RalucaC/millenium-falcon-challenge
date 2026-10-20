@@ -1,0 +1,57 @@
+{
+  "countdown": 5,
+  "bounty_hunters": [
+    {
+      "planet": "P0",
+      "day": 1
+    },
+    {
+      "planet": "P0",
+      "day": 2
+    },
+    {
+      "planet": "P0",
+      "day": 3
+    },
+    {
+      "planet": "P0",
+      "day": 4
+    },
+    {
+      "planet": "P0",
+      "day": 5
+    },
+    {
+      "planet": "P3",
+      "day": 1
+    },
+    {
+      "planet": "P3",
+      "day": 2
+    },
+    {
+      "planet": "P3",
+      "day": 3
+    },
+    {
+      "planet": "P3",
+      "day": 4
+    },
+    {
+      "planet": "X",
+      "day": 2
+    },
+    {
+      "planet": "X",
+      "day": 3
+    },
+    {
+      "planet": "Y",
+      "day": 3
+    },
+    {
+      "planet": "Z",
+      "day": 2
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "odds": 100,
+  "phase1_odds": 90,
+  "note": "Paths-only (phase 1) gives 90; the full search finds the loop P0 -> X -> Y -> Z -> X -> P3 with 0 encounters."
+}
