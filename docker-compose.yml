@@ -1,0 +1,30 @@
+services:
+  # Django + DRF API (POST /odds). Uses the odds_core library.
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+
+  # Angular SSR server; the browser only talks to this origin (it will forward /odds to the backend).
+  frontend:
+    build: ./frontend
+    ports:
+      - "4000:4000"
+    environment:
+      API_URL: http://backend:8000
+      NG_ALLOWED_HOSTS: localhost
+    depends_on:
+      - backend
+
+  # give-me-the-odds CLI, built from the same odds_core library as the backend.
+  # Not started by `docker compose up`; run it with, e.g.:
+  #   docker compose run --rm cli examples/millennium-falcon.json examples/example2/empire.json
+  cli:
+    build:
+      context: .
+      dockerfile: odds-core/Dockerfile
+    profiles: [cli]
+    volumes:
+      - ./fixtures:/data:ro

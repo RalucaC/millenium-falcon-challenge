@@ -1,0 +1,10 @@
+# Build context for the backend and CLI images is the repository root.
+.git
+.gstack
+.venv
+frontend
+docs
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+backend/db.sqlite3
