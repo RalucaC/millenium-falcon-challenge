@@ -1,0 +1,95 @@
+<main class="page">
+  <h1>What are the odds?</h1>
+  <p class="intro">
+    Upload the Empire's intercepted <code>empire.json</code> to see the odds that the Millennium
+    Falcon reaches its destination before the countdown.
+  </p>
+
+  <label
+    class="drop-zone"
+    for="empire-file"
+    [class.dragging]="dragging()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave()"
+    (drop)="onDrop($event)"
+  >
+    <span class="drop-title">Choose a file or drop it here</span>
+    <span class="drop-hint">
+      JSON with <code>countdown</code> (0 to {{ maxCountdown }}) and up to
+      {{ maxBountyHunters }} <code>bounty_hunters</code>
+    </span>
+    <input
+      id="empire-file"
+      class="file-input"
+      type="file"
+      accept=".json,application/json"
+      (change)="onFileSelected($event)"
+    />
+  </label>
+
+  <section class="status" aria-live="polite">
+    @switch (status()) {
+      @case ('reading') {
+        <p>Reading {{ fileName() }}…</p>
+      }
+      @case ('valid') {
+        @if (empire(); as empire) {
+          <div class="summary">
+            <p class="file">{{ fileName() }}</p>
+            <dl>
+              <dt>Countdown</dt>
+              <dd>{{ empire.countdown }} days</dd>
+              <dt>Bounty hunters</dt>
+              <dd>{{ empire.bounty_hunters.length }} on {{ planetCount() }} planet(s)</dd>
+            </dl>
+          </div>
+        }
+        @switch (apiStatus()) {
+          @case ('loading') {
+            <p>Computing the odds…</p>
+          }
+          @case ('done') {
+            @if (response(); as response) {
+              <div class="result">
+                <p class="result-message">{{ response.message }}</p>
+                <p>
+                  The backend received a countdown of {{ response.received.countdown }} days and
+                  {{ response.received.bounty_hunters }} bounty hunter(s).
+                </p>
+              </div>
+            }
+          }
+          @case ('error') {
+            <div class="errors" role="alert">
+              <p>The odds could not be computed:</p>
+              <ul>
+                @for (message of apiErrors(); track $index) {
+                  <li>{{ message }}</li>
+                }
+              </ul>
+            </div>
+          }
+        }
+      }
+      @case ('invalid') {
+        <div class="errors" role="alert">
+          <p>
+            @if (fileName()) {
+              <span class="file">{{ fileName() }}</span> is not a valid Empire file:
+            } @else {
+              The file could not be used:
+            }
+          </p>
+          <ul>
+            @for (error of shownErrors(); track $index) {
+              <li>{{ formatError(error) }}</li>
+            }
+          </ul>
+          @if (hiddenErrorCount() > 0) {
+            <p>and {{ hiddenErrorCount() }} more</p>
+          }
+        </div>
+      }
+    }
+  </section>
+</main>

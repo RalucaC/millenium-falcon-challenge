@@ -1,1 +1,65 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Star Wars planet palette. Each planet's colors have one job on the page:
+ * - Death Star: industrial grays for the background, panels and body text
+ * - Tatooine: sun-scorched yellows and oranges for the title and highlights
+ * - Hoth: stark whites and icy blues for focus and information
+ * - Endor: deep greens for a valid file
+ * - Mustafar: fiery reds for errors
+ */
+:root {
+  --deathstar-950: #0b0d10;
+  --deathstar-900: #12161b;
+  --deathstar-800: #1b2027;
+  --deathstar-600: #39414b;
+  --deathstar-400: #6b7480;
+  --deathstar-300: #a3abb5;
+  --deathstar-100: #e3e6ea;
+
+  --tatooine-yellow: #ffe81f;
+  --tatooine-orange: #f2a03d;
+  --tatooine-sand: #3a2c14;
+
+  --hoth-white: #f5fafd;
+  --hoth-blue: #7cc6f2;
+  --hoth-ice: #16303f;
+
+  --endor-green: #5cb26b;
+  --endor-leaf: #a6dcae;
+  --endor-forest: #12291a;
+
+  --mustafar-red: #e5432d;
+  --mustafar-ember: #ff9a7a;
+  --mustafar-ash: #34120d;
+
+  color-scheme: dark;
+}
+
+html {
+  min-height: 100%;
+  background-color: var(--deathstar-950);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--deathstar-100);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  /* A sparse starfield over the Death Star gray. */
+  background-color: var(--deathstar-950);
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, var(--hoth-white), transparent),
+    radial-gradient(1px 1px at 78% 12%, var(--hoth-blue), transparent),
+    radial-gradient(1.5px 1.5px at 45% 62%, var(--hoth-white), transparent),
+    radial-gradient(1px 1px at 88% 74%, var(--tatooine-yellow), transparent),
+    radial-gradient(1px 1px at 22% 86%, var(--hoth-white), transparent),
+    radial-gradient(1px 1px at 63% 34%, var(--deathstar-300), transparent),
+    radial-gradient(ellipse at top, var(--deathstar-800), var(--deathstar-950) 70%);
+  background-attachment: fixed;
+}
+
+code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.9em;
+  color: var(--tatooine-orange);
+}

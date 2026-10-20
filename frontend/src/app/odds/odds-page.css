@@ -1,0 +1,165 @@
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4rem 1rem;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  color: var(--tatooine-yellow);
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 24px rgb(255 232 31 / 0.35);
+}
+
+.intro {
+  margin: 0 0 2rem;
+  color: var(--deathstar-300);
+  text-align: center;
+}
+
+.drop-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  border: 2px dashed var(--deathstar-400);
+  border-radius: 0.75rem;
+  background: var(--deathstar-800);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.drop-zone:hover,
+.drop-zone.dragging {
+  border-color: var(--tatooine-orange);
+  background: var(--tatooine-sand);
+}
+
+.drop-zone:focus-within {
+  outline: 3px solid var(--hoth-blue);
+  outline-offset: 3px;
+}
+
+.drop-title {
+  color: var(--hoth-white);
+  font-weight: 600;
+}
+
+.drop-hint {
+  color: var(--deathstar-300);
+  font-size: 0.875rem;
+}
+
+/* Visually hidden but still focusable, so the drop zone works with the keyboard. */
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.status {
+  margin-top: 1.5rem;
+}
+
+.status > p {
+  color: var(--hoth-blue);
+}
+
+.file {
+  color: var(--hoth-white);
+  font-weight: 600;
+}
+
+.summary,
+.errors {
+  padding: 1rem 1.25rem;
+  border-left: 4px solid;
+  border-radius: 0.5rem;
+}
+
+.summary {
+  border-color: var(--endor-green);
+  background: var(--endor-forest);
+}
+
+.summary .file {
+  margin: 0 0 0.5rem;
+  color: var(--endor-leaf);
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.summary dt {
+  color: var(--deathstar-300);
+}
+
+.summary dd {
+  margin: 0;
+  color: var(--hoth-white);
+}
+
+.summary + p,
+.summary + .result,
+.summary + .errors {
+  margin-top: 1rem;
+}
+
+.result {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--hoth-blue);
+  border-radius: 0.5rem;
+  background: var(--hoth-ice);
+  text-align: center;
+}
+
+.result p {
+  margin: 0;
+  color: var(--deathstar-300);
+}
+
+.result .result-message {
+  margin-bottom: 0.25rem;
+  color: var(--tatooine-yellow);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.errors {
+  border-color: var(--mustafar-red);
+  background: var(--mustafar-ash);
+}
+
+.errors p {
+  margin: 0;
+}
+
+.errors .file {
+  color: var(--mustafar-ember);
+}
+
+.errors ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  color: var(--mustafar-ember);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}

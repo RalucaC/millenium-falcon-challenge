@@ -5,6 +5,7 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -13,16 +14,16 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
+ * Forward the odds API to the Django backend (API_URL, e.g. http://backend:8000), so the
+ * browser only ever talks to this origin. Registered before the Angular handler.
+ * `pathFilter` keeps the full `/odds` path (mounting with `app.use('/odds', ...)` would strip it).
  */
+app.use(
+  createProxyMiddleware({
+    target: process.env['API_URL'] || 'http://localhost:8000',
+    pathFilter: '/odds',
+  }),
+);
 
 /**
  * Serve static files from /browser
