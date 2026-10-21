@@ -12,7 +12,7 @@
     [class.busy]="busy()"
     [attr.aria-disabled]="busy()"
     (dragover)="onDragOver($event)"
-    (dragleave)="onDragLeave()"
+    (dragleave)="onDragLeave($event)"
     (drop)="onDrop($event)"
   >
     @if (busy()) {
@@ -80,7 +80,7 @@
           }
           @case ('error') {
             @if (apiError(); as apiError) {
-              <div class="errors" role="alert">
+              <div class="errors">
                 <p>The odds could not be computed. {{ apiError.message }}</p>
                 @if (apiError.serverMessages.length > 0) {
                   <ul>
@@ -95,7 +95,7 @@
         }
       }
       @case ('invalid') {
-        <div class="errors" role="alert">
+        <div class="errors">
           <p>
             @if (fileName()) {
               <span class="file">{{ fileName() }}</span> is not a valid Empire file:

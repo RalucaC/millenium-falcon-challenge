@@ -22,7 +22,6 @@ type OddsBand = 'unreachable' | 'risky' | 'safe';
 const MAX_ERRORS_SHOWN = 50;
 
 @Component({
-  imports: [],
   selector: 'app-odds-page',
   styleUrl: './odds-page.css',
   templateUrl: './odds-page.html',
@@ -106,7 +105,12 @@ export class OddsPageComponent {
     this.dragging.set(true);
   }
 
-  protected onDragLeave(): void {
+  protected onDragLeave(event: DragEvent): void {
+    // Moving onto a child of the drop zone also fires `dragleave`: only a real exit counts.
+    const zone = event.currentTarget as HTMLElement;
+    if (event.relatedTarget instanceof Node && zone.contains(event.relatedTarget)) {
+      return;
+    }
     this.dragging.set(false);
   }
 
@@ -149,7 +153,6 @@ export class OddsPageComponent {
 
   private async load(file: File): Promise<void> {
     const loadId = ++this.loadId;
-    console.log(`Loading file ${file.name} (loadId=${loadId})`);
     this.fileName.set(file.name);
     this.empire.set(null);
     this.errors.set([]);
@@ -220,7 +223,6 @@ export class OddsPageComponent {
   private fail(fileName: string | null, errors: ValidationError[]): void {
     // An error (e.g. a multi-file drop) replaces any read still in progress.
     this.loadId++;
-    console.log(`Failed to load file ${fileName} (loadId=${this.loadId})`);
     this.fileName.set(fileName);
     this.empire.set(null);
     this.errors.set(errors);

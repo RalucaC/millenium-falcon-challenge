@@ -111,5 +111,9 @@ function checkInteger(
     errors.push({ path, message: `must be at least ${min}` });
   } else if (max !== null && value > max) {
     errors.push({ path, message: `must be at most ${max}` });
+  } else if (!Number.isSafeInteger(value)) {
+    // Beyond 2^53 the value has already lost precision, and from 1e21 it would be sent as
+    // `1e+21`, which the backend reads as a float.
+    errors.push({ path, message: `must be at most ${Number.MAX_SAFE_INTEGER}` });
   }
 }
