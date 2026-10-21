@@ -6,6 +6,9 @@ import { OddsResponse, OddsService, toErrorMessages } from './odds.service';
 type UploadStatus = 'idle' | 'reading' | 'valid' | 'invalid';
 type ApiStatus = 'idle' | 'loading' | 'done' | 'error';
 
+/** The three outcomes of the challenge: unreachable, reachable with a risk of capture, safe. */
+type OddsBand = 'unreachable' | 'risky' | 'safe';
+
 /** Number of validation errors listed before collapsing the rest into "and N more". */
 const MAX_ERRORS_SHOWN = 50;
 
@@ -35,6 +38,21 @@ export class OddsPageComponent {
   protected readonly hiddenErrorCount = computed(() =>
     Math.max(0, this.errors().length - MAX_ERRORS_SHOWN),
   );
+  protected readonly oddsBand = computed<OddsBand | null>(() => {
+    const odds = this.response()?.odds;
+    if (odds === undefined) {
+      return null;
+    }
+    return odds === 0 ? 'unreachable' : odds === 100 ? 'safe' : 'risky';
+  });
+  /** Shown as is (already rounded by the backend); a reachable destination never reads as 0%. */
+  protected readonly oddsText = computed(() => {
+    const odds = this.response()?.odds;
+    if (odds === undefined) {
+      return '';
+    }
+    return odds > 0 && odds < 0.01 ? '< 0.01%' : `${odds}%`;
+  });
   protected readonly planetCount = computed(
     () => new Set(this.empire()?.bounty_hunters.map((h) => h.planet)).size,
   );

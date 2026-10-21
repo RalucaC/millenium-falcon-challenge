@@ -121,26 +121,48 @@ h1 {
   margin-top: 1rem;
 }
 
+/* Safe: Endor green. Risky: Tatooine orange. Unreachable: Mustafar red. */
 .result {
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--hoth-blue);
+  --band: var(--tatooine-orange);
+  padding: 1.25rem;
+  border: 1px solid var(--band);
   border-radius: 0.5rem;
-  background: var(--hoth-ice);
+  background: var(--deathstar-800);
   text-align: center;
+}
+
+.result.safe {
+  --band: var(--endor-green);
+  background: var(--endor-forest);
+}
+
+.result.risky {
+  background: var(--tatooine-sand);
+}
+
+.result.unreachable {
+  --band: var(--mustafar-red);
+  background: var(--mustafar-ash);
 }
 
 .result p {
   margin: 0;
-  color: var(--deathstar-300);
+  color: var(--deathstar-100);
 }
 
-.result .result-message {
-  margin-bottom: 0.25rem;
-  color: var(--tatooine-yellow);
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+.result .result-label {
+  color: var(--deathstar-300);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.result .result-odds {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--band);
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .errors {

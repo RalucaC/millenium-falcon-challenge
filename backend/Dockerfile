@@ -12,9 +12,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .
 
-# Once implemented (plan B2): build the app DB into the image and skip init at runtime.
-# RUN python manage.py init_odds
-# ENV ODDS_SKIP_INIT=1
+# Build the app DB (db.sqlite3) from input/ into the image; at runtime every worker only reads it
+# (plan B2). Changing input/ means rebuilding the image.
+RUN python manage.py init_odds
+ENV ODDS_SKIP_INIT=1
 
 RUN useradd --system --no-create-home app && chown -R app /app/backend
 USER app

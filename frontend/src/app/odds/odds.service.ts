@@ -3,10 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Empire } from './empire.model';
 
-/** Placeholder response of the backend until the real `{"odds": x}` (plan B5). */
+/** Probability of success in percent, 0 to 100, already rounded by the backend (plan B5). */
 export interface OddsResponse {
-  message: string;
-  received: { countdown: number | null; bounty_hunters: number | null };
+  odds: number;
 }
 
 @Injectable({ providedIn: 'root' })

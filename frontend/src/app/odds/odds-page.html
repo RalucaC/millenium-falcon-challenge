@@ -49,12 +49,22 @@
             <p>Computing the odds…</p>
           }
           @case ('done') {
-            @if (response(); as response) {
-              <div class="result">
-                <p class="result-message">{{ response.message }}</p>
+            @if (oddsBand(); as band) {
+              <div class="result" [class]="band">
+                <p class="result-label">Odds of success</p>
+                <p class="result-odds">{{ oddsText() }}</p>
                 <p>
-                  The backend received a countdown of {{ response.received.countdown }} days and
-                  {{ response.received.bounty_hunters }} bounty hunter(s).
+                  @switch (band) {
+                    @case ('unreachable') {
+                      The Millennium Falcon cannot reach its destination before the countdown.
+                    }
+                    @case ('risky') {
+                      The Millennium Falcon can make it in time, but bounty hunters may capture it.
+                    }
+                    @case ('safe') {
+                      The Millennium Falcon can make it in time without meeting any bounty hunters.
+                    }
+                  }
                 </p>
               </div>
             }
