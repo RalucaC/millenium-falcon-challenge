@@ -15,9 +15,9 @@ def load_config(path: str | Path) -> Config:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise InvalidInput({"": f"file not found: {path}"}) from None
+        raise InvalidInput({"": "file not found"}) from None
     except OSError as error:
-        raise InvalidInput({"": f"cannot read {path}: {error.strerror}"}) from None
+        raise InvalidInput({"": f"cannot read file: {error.strerror}"}) from None
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise InvalidInput({"": "invalid JSON"}) from None
     if not isinstance(data, dict):

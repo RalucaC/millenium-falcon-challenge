@@ -1,6 +1,6 @@
 # AI Interaction Summary
 
-How AI (Claude Code) was used while designing and building the "What are the odds?" application. The work started with **planning** (rows 1-21; the output is `docs/implementation-plan.md`) and then moved to **implementation** (rows 22 onwards). At this point the application runs with Docker Compose in dev mode and the four challenge examples have been tested manually through the web app. The CLI has not been run locally yet and no automated tests exist.
+How AI (Claude Code) was used while designing and building the "What are the odds?" application. The work started with **planning** (rows 1-21; the output is `docs/implementation-plan.md`) and then moved to **implementation** (rows 22 onwards). At this point the application runs with Docker Compose in dev mode and the four challenge examples have been tested manually through the web app. The CLI has been written and smoke-tested by hand on the same examples; no automated tests exist yet.
 
 ## Inputs given to the AI
 
@@ -42,6 +42,7 @@ The AI wrote and revised one document, `docs/implementation-plan.md`, in short i
 | 26 | Ran the application with `docker compose` in dev mode and tested the four challenge examples by hand through the upload page. | Not an AI step: the app returned the expected odds for all four examples (0, 81, 90, 100). |
 | 27 | "Based on the implementation plan, what is left to be done?" | Compared the plan with the files in the repository. Reported as missing: `odds_core/cli.py` (the console script declared in `pyproject.toml` points at a module that does not exist yet) and the PyInstaller entry script, all automated tests (library, CLI, backend, frontend specs), `fixtures/generated/`, the README run instructions and the optional `GET /health`. Suggested the CLI and the library tests as the next step. |
 | 28 | Asked why each move is checked against the countdown, given that `countdown < min_total_days` already returns 0 and encounters add no days. | Explained that waits, optional refuels, longer paths and phase 2 detours all add days, so the early exit only proves that the cheapest base schedule fits (example 2: waiting on Hoth would arrive on day 9 with countdown 8). Noted that the "can still reach the arrival in time" prune already covers the plain `day <= countdown` test, and suggested merging the two into one rule in `docs/architecture.md`. No file was changed. |
+| 29 | Continue with the remaining CLI work (C1-C2), without tests; then remove the file name repeated in the "file not found" message. | Wrote `odds_core/cli.py` (`main()` for the existing console script and `run()` chaining the library steps; only the odds on stdout, warnings and `file: field: message` errors on stderr, exit codes 0 / 1 / 2) and the PyInstaller entry script `odds-core/give_me_the_odds.py`. The CLI validates both JSON files before reading the routes, so every input problem is reported at once (the plan listed `load_empire` after `cheapest_paths`). Smoke-tested the installed command by hand: examples 1-4 give 0, 81, 90, 100, `triangle_loop` gives 100 when run from another folder, bad input exits 1 with every problem listed, a missing argument exits 2. Then removed the path from the library's "file not found" / "cannot read" messages, since the CLI and the backend already prefix them with the file path. |
 
 ## Where the user corrected or overrode the AI
 
@@ -55,11 +56,12 @@ The AI wrote and revised one document, `docs/implementation-plan.md`, in short i
 - Checked by running commands (planning): the contents of `backend/input/` and the five rows in `universe.db`.
 - Checked by hand (planning): the route base days and the four challenge examples (0, 81, 90, 100) against the plan's algorithm.
 - Checked manually (implementation): the full stack running with Docker Compose in dev mode returns 0, 81, 90 and 100 for the four example `empire.json` files uploaded through the web page.
-- Not done: the CLI has not been written or run locally, and there are no automated tests yet (library, CLI, backend or frontend). The claim that the two-phase search matches the full search is still only covered by the review's throwaway scripts; the plan's reference-comparison test does not exist yet.
+- Checked manually (CLI, row 29): the installed `give-me-the-odds` prints 0, 81, 90, 100 for the four examples and 100 for `triangle_loop`, with the expected exit codes on bad input.
+- Not done: there are no automated tests yet (library, CLI, backend or frontend). The claim that the two-phase search matches the full search is still only covered by the review's throwaway scripts; the plan's reference-comparison test does not exist yet.
 
 ## Open items
 
-1. Write `odds_core/cli.py` and `odds-core/give_me_the_odds.py`, then test the CLI locally on the four examples (C1-C3).
+1. Optionally try the PyInstaller single-file build (C2); it has not been built yet.
 2. Automated tests: library (L4), CLI (C3), backend (B6) and frontend (F4), plus `fixtures/generated/`.
 3. README run instructions for the library, CLI, backend and frontend.
 4. Optional `GET /health` endpoint.
