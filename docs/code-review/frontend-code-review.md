@@ -27,6 +27,11 @@ and tests.
 Other changes since the review: upload locked with a spinner while processing;
 `docker compose watch` support (`develop.watch` in `docker-compose.yml`).
 
+**Decision (2026-10-21): keep the Node SSR server.** Every route is prerendered, so Node is not
+needed for rendering; it is kept because it gives one origin for the page and the API (proxy to
+Django) and holds the security headers, caching and health check in one place. A static build
+served by nginx or an ingress (still a single-page app) remains an option.
+
 ## 2. Potential bugs
 
 | # | Severity | Status | Location | Issue |
@@ -133,8 +138,8 @@ announces errors once, like the other status changes.
 | Area | Status | Finding |
 |---|---|---|
 | Build | ✅ | Scaffold names (`angular-router-sample`) renamed to `millenium-falcon` everywhere except `app.spec.ts` (§5) |
-| Build | ⬜ | `strict` and `strictTemplates` not enabled (the code already passes `--strict`) |
-| Build | ⬜ | No ESLint, no `lint` / `test:ci` scripts |
+| Build | ✅ | `strict`, `noUncheckedIndexedAccess`, `strictTemplates`, `typeCheckHostBindings` enabled; 6 unchecked-index errors fixed without `!` |
+| Build | ✅ | ESLint (`angular-eslint` 22, incl. template accessibility rules); scripts `lint`, `test:ci`, `format`, `format:check` |
 | Build | ⬜ | `allowedHosts` / `NG_ALLOWED_HOSTS` only allow `localhost`; set the real domain in production |
 | Build | ⬜ | Limits copied from `odds_core`; a contract test would prevent drift |
 | SSR server | ✅ | Security headers with `helmet`; CSP with the inline scripts' `sha256` hashes, read from the built pages at startup (Angular `autoCsp` does not work with SSR); built server only, not under `ng serve`. No `X-Powered-By` |
@@ -201,7 +206,7 @@ Suggestions:
 | P1 | ✅ | `/healthz` endpoint and `SIGTERM` handling | §4 SSR |
 | P1 | ✅ | `npm audit fix` (`braces` accepted, `vite` waits for Angular) | §4 Dependencies |
 | P1 | ✅ | Docker: `HEALTHCHECK`, `init`, pinned base image, `.dockerignore` | §4 Docker |
-| P1 | ⬜ | `strict` + `strictTemplates`, ESLint, `lint` / `test:ci` scripts | §4 Build |
+| P1 | ✅ | `strict` + `strictTemplates`, ESLint, `lint` / `test:ci` scripts | §4 Build |
 | P1 | ⬜ | Real domain in `allowedHosts` / `NG_ALLOWED_HOSTS` (deployment config) | §4 Build |
 | P2 | ✅ | Stray drops, file size limit, drag flicker | B3, B6, B9 |
 | P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |

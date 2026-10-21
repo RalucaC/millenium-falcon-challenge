@@ -47,14 +47,15 @@ export function toApiError(error: unknown): ApiError {
   const { status } = error;
   const serverMessages = serverMessagesOf(error.error);
   if (status === 0) {
-    return { status, message: STATUS_MESSAGES[0], serverMessages };
+    return { status, message: defaultMessage(status), serverMessages };
   }
   return { status, message: `${defaultMessage(status)} (HTTP ${status})`, serverMessages };
 }
 
 function defaultMessage(status: number): string {
-  if (status in STATUS_MESSAGES) {
-    return STATUS_MESSAGES[status];
+  const known = STATUS_MESSAGES[status];
+  if (known !== undefined) {
+    return known;
   }
   switch (Math.floor(status / 100)) {
     case 4:

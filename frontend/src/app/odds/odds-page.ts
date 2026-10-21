@@ -118,14 +118,17 @@ export class OddsPageComponent {
     event.preventDefault();
     this.dragging.set(false);
     const files = event.dataTransfer?.files;
-    if (this.busy() || !files || files.length === 0) {
+    if (this.busy() || !files) {
       return;
     }
     if (files.length > 1) {
       this.fail(null, [{ path: '', message: 'drop a single file' }]);
       return;
     }
-    void this.load(files[0]);
+    const file = files.item(0);
+    if (file) {
+      void this.load(file);
+    }
   }
 
   /**

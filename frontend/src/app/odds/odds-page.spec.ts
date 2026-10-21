@@ -17,6 +17,8 @@ function empireJson(countdown: number): string {
 
 describe('OddsPageComponent', () => {
   let fixture: ComponentFixture<OddsPageComponent>;
+  // The tests drive the component's protected members, which a typed reference cannot reach.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let page: any;
   let http: HttpTestingController;
 
@@ -37,7 +39,9 @@ describe('OddsPageComponent', () => {
   }
 
   function drop(...files: File[]): void {
-    page.onDrop({ preventDefault: () => {}, dataTransfer: { files } });
+    // Shaped like a FileList: indexable, with `length` and `item()`.
+    const fileList = Object.assign([...files], { item: (i: number) => files[i] ?? null });
+    page.onDrop({ preventDefault: () => undefined, dataTransfer: { files: fileList } });
   }
 
   async function finishRead(file: ReturnType<typeof deferredFile>): Promise<void> {

@@ -34,7 +34,9 @@ function inlineScriptHashes(folder: string): string[] {
   );
   for (const page of pages) {
     const html = readFileSync(join(folder, page), 'utf8');
-    for (const [, attributes, body] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+    for (const [, attributes = '', body = ''] of html.matchAll(
+      /<script([^>]*)>([\s\S]*?)<\/script>/g,
+    )) {
       // External scripts are covered by 'self'; JSON blocks (`ng-state`) are never executed.
       if (attributes.includes('src=') || attributes.includes('application/json')) {
         continue;
