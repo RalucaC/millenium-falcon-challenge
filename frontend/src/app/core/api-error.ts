@@ -39,6 +39,8 @@ const UNEXPECTED_MESSAGE = 'Unexpected error. Please try again.';
  * SSR proxy's plain text errors, HTML pages) give no server messages.
  */
 export function toApiError(error: unknown): ApiError {
+  // The user only sees the summary below; keep the full error (URL, body) for diagnosis.
+  console.error('API request failed', error);
   if (!(error instanceof HttpErrorResponse)) {
     return { status: null, message: UNEXPECTED_MESSAGE, serverMessages: [] };
   }

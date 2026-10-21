@@ -15,6 +15,8 @@ Status markers used below: ✅ fixed · 🟡 partially fixed · ⬜ open.
 | Upload lock while processing (new, not in the original review) | ✅ Added | `busy` state: file input disabled, drops ignored, spinner shown until the file is processed and the API has answered. |
 | §4.1 Scaffold names | 🟡 Partial | Renamed in `package.json`, `README.md` and the page `<title>`. Still `angular-router-sample` in `angular.json` (so the build output is still `dist/angular-router-sample`), in the frontend `Dockerfile` and in `app.spec.ts`. The `serve:ssr:millenium-falcon` script now points to `dist/millenium-falcon/...`, which does not exist until `angular.json` is renamed too. The unused `AppComponent.title` is still there. |
 | B3 Drop outside the drop zone leaves the app | ✅ Fixed | Document-level `dragover`/`drop` handlers on the page: drags outside the zone show the "not allowed" cursor and their drop is ignored. |
+| B4 Misleading message for server errors | ✅ Fixed | Moved to a shared `src/app/core/api-error.ts` (`toApiError`): a default message per status code (0, 400, 401, 403, 404, 405, 408, 413, 415, 429, 500, 502, 503, 504, then 4xx/5xx fallbacks) with the HTTP code, followed by the server's own messages. Server messages are kept for every status, 5xx included. |
+| B8 Fragile parsing of 400 bodies | ✅ Fixed | Only string messages of an `errors` object are shown; arrays, nested objects or other bodies give no server messages, so only the default message for the status is shown. |
 | B5 No timeouts | ⬜ Open, **more urgent** | With the upload lock, a hanging backend now locks the upload until the page is reloaded. |
 | B2 Stale, failing test | ➡️ Moved | Removed from this review; tests are done at the end (see `docs/todo.md`). |
 | Everything else | ⬜ Open | |
@@ -61,11 +63,11 @@ with limited impact or likelihood; **Low** = edge case or minor UX issue.
 |---|---|---|---|---|
 | B1 | High | ✅ Fixed | `odds-page.ts:104-132` | Race between overlapping file reads: an older file can overwrite a newer one, and a request leaks |
 | B3 | Medium | ✅ Fixed | `odds-page.html`, `odds-page.ts` | Dropping a file outside the drop zone makes the browser open the file and leave the app |
-| B4 | Medium | ⬜ Open | `odds.service.ts:25-35` | Every non-400 failure is reported as "Could not reach the server" |
+| B4 | Medium | ✅ Fixed | `odds.service.ts:25-35` → `core/api-error.ts` | Every non-400 failure is reported as "Could not reach the server" |
 | B5 | Medium → High | ⬜ Open | `odds.service.ts:16-18`, `server.ts:21-26` | No timeout on the HTTP call or the proxy: the UI can stay on "Computing the odds…" forever (and, since the upload lock, the upload stays disabled) |
 | B6 | Medium | ⬜ Open | `odds-page.ts:104-122` | No file size limit before `file.text()` + `JSON.parse` |
 | B7 | Low | ⬜ Open | `empire.model.ts:102` | `Number.isInteger` accepts values the backend rejects (`1.0`, unsafe integers, `1e21`) |
-| B8 | Low | ⬜ Open | `odds.service.ts:28-31` | Unexpected 400 body shapes produce odd messages (`0: …`, `[object Object]`) |
+| B8 | Low | ✅ Fixed | `odds.service.ts:28-31` → `core/api-error.ts` | Unexpected 400 body shapes produce odd messages (`0: …`, `[object Object]`) |
 | B9 | Low | ⬜ Open | `odds-page.html:12-13` | `dragleave` fires when moving over child elements: the highlight flickers |
 | B10 | Low | ⬜ Open | `index.html:8`, `public/` | `favicon.ico` is referenced but does not exist; `public/` is empty and untracked |
 | B11 | Low | ⬜ Open | `server.ts:24` | Proxy `pathFilter: '/odds'` is a prefix match (`/odds-anything`, `/odds/...` also go to Django) |
@@ -116,9 +118,45 @@ user releases the file a few pixels outside it, the browser's default action run
 `document`-level `dragover`/`drop` listener that calls `preventDefault()` (or make the whole
 page the drop target).
 
-### B4 (Medium): misleading error message for server errors
+### B4 (Medium): misleading error message for server errors ✅ Fixed
 
-`toErrorMessages` returns *"Could not reach the server. Please try again."* for any error
+> **Fix:** API error messages now come from a shared module, `src/app/core/api-error.ts`,
+> instead of the odds service, so any future API call can reuse them.
+>
+> - `toApiError(error)` returns `{ status, message, serverMessages }`.
+> - `message` is a default message for the status code followed by the code, e.g.
+>   `The request was invalid. (HTTP 400)`. Codes with their own message: 0 (no response),
+>   400, 401, 403, 404, 405, 408, 413, 415, 429, 500, 502, 503, 504. Other codes fall back to
+>   "The request was rejected." (4xx), "The server failed to process the request…" (5xx) or
+>   "Unexpected error…".
+> - `serverMessages` are the backend's own messages from its error body
+>   `{"errors": {"<path>": "<message>"}}`, shown after `message` as a list. They are kept for
+>   every status, 5xx included (a backend crash shows `internal error`). Bodies with another
+>   shape (the SSR proxy's plain text errors, HTML pages) give no server messages.
+> - The page shows "The odds could not be computed. <message>" and lists the server messages
+>   under it. `odds.service.ts` only makes the HTTP call now.
+>
+> What the backend and the proxy actually send (checked in `backend/odds/errors.py` and
+> `http-proxy-middleware`):
+>
+> | Source | Status | Body |
+> |---|---|---|
+> | Django: invalid Empire data | 400 | `{"errors": {"bounty_hunters[1].day": "must be an integer", …}}` |
+> | Django: malformed JSON | 400 | `{"errors": {"": "invalid JSON"}}` |
+> | Django: wrong content type | 415 | `{"errors": {"": "must be sent as application/json"}}` |
+> | Django: wrong method | 405 | `{"errors": {"": "Method \"GET\" not allowed."}}` |
+> | Django: unexpected exception | 500 | `{"errors": {"": "internal error"}}` (details in the server log) |
+> | Proxy: Django down, connection reset or timeout | 504 | plain text |
+> | Proxy: other failure | 500 / 502 | plain text |
+> | Browser: SSR server unreachable | 0 | none |
+>
+> - `toApiError` also logs the original error with `console.error('API request failed', error)`,
+>   so the URL, status text and full response body stay available for diagnosis.
+>
+> Note: gunicorn's default worker timeout is 30 s; a computation that takes longer is killed
+> and reaches the user as a 504.
+
+The original error handling in `odds.service.ts` returned *"Could not reach the server. Please try again."* for any error
 that is not a well-formed 400. That includes 500 (backend crash), 502/504 (proxy:
 backend down), 413 (body too large), 415, 429, etc. The server *was* reached for most of
 those. Suggestion: distinguish `status === 0` (network), `5xx` ("the server had a problem"),
@@ -159,9 +197,14 @@ limits.
 
 Using `Number.isSafeInteger` closes the last two; the first one is worth a comment.
 
-### B8 (Low): fragile parsing of 400 bodies
+### B8 (Low): fragile parsing of 400 bodies ✅ Fixed
 
-`toErrorMessages` accepts any object as `errors`. If the backend (or DRF itself, e.g. a parse
+> **Fix:** fixed together with B4 (`serverMessagesOf` in `src/app/core/api-error.ts`): only
+> string values of an `errors` object (not an array) become server messages; anything else
+> gives none, and the default message for the status is shown alone. The backend's exception handler also turns DRF errors such as `ParseError`
+> into the same `errors` shape, so `{"detail": ...}` is never sent.
+
+The original error handling accepted any object as `errors`. If the backend (or DRF itself, e.g. a parse
 error returns `{"detail": "..."}`) sends a different shape:
 
 - `errors` as an array → messages like `0: ...`, `1: ...`;
@@ -259,7 +302,9 @@ These were checked against the backend contract and are correct:
 
 - `provideBrowserGlobalErrorListeners()` is enabled, which is good, but errors only go to the
   console. There is no error reporting (Sentry or similar) and no `ErrorHandler`.
-- API failures are swallowed into a user message without logging the cause (B4).
+- ~~API failures are swallowed into a user message without logging the cause (B4).~~ ✅ Fixed:
+  `toApiError` (`src/app/core/api-error.ts`) logs the original error to the console. Sending
+  it to an error reporter is still open (point above).
 
 ### 4.5 Accessibility and UX
 
@@ -288,7 +333,8 @@ Recommended minimum, by value:
    list, over the limit; hunter not an object; blank planet; boolean `day`; multiple errors
    reported together; extra keys stripped. Ideally share fixtures with `odds_core` tests to
    enforce parity.
-2. **`toErrorMessages`**: 400 with `errors`, 400 with other shapes, 500, status 0.
+2. **`toApiError`** (`core/api-error.ts`): each status with its default message, server messages
+   from `errors`, other body shapes (plain text, arrays, nested objects), status 0, non-HTTP errors.
 3. **`OddsPageComponent`** with `HttpTestingController`: valid file → POST → each band
    rendered; invalid file → errors and "and N more"; second file cancels the first request;
    **overlapping reads (B1)**; multi-file drop.
@@ -344,7 +390,7 @@ Recommended minimum, by value:
 | P0 | ⬜ Open | Add client and proxy timeouts (raised from P1: the upload lock depends on them) | B5 |
 | P1 | 🟡 Partial | Rename the project/title, remove scaffold leftovers, add favicon | §4.1, B10 |
 | P1 | ⬜ Open | Enable `strict` + `strictTemplates`; add ESLint and `lint`/`test:ci` scripts | §4.1 |
-| P1 | ⬜ Open | Improve error classification and logging | B4, B8 |
+| P1 | ✅ Done | Improve error classification and logging | B4, B8 |
 | P1 | ⬜ Open | Security headers, `xfwd`, exact proxy path, health check, signal handling | §4.2, §4.3, B11 |
 | P2 | 🟡 Partial | Prevent page navigation on stray drops (✅ done); fix drag flicker; file size limit | B3, B6, B9 |
 | P2 | ⬜ Open | Single state union for the page; extract orchestration | §6 |
