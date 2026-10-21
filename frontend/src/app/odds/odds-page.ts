@@ -1,6 +1,14 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { Empire, MAX_BOUNTY_HUNTERS, MAX_COUNTDOWN, ValidationError, parseEmpire } from './empire.model';
+import {
+  Empire,
+  MAX_BOUNTY_HUNTERS,
+  MAX_COUNTDOWN,
+  MAX_FILE_SIZE,
+  MAX_FILE_SIZE_MB,
+  ValidationError,
+  parseEmpire,
+} from './empire.model';
 import { ApiError, toApiError } from '../core/api-error';
 import { OddsResponse, OddsService } from './odds.service';
 
@@ -28,6 +36,7 @@ export class OddsPageComponent {
 
   protected readonly maxCountdown = MAX_COUNTDOWN;
   protected readonly maxBountyHunters = MAX_BOUNTY_HUNTERS;
+  protected readonly maxFileSizeMb = MAX_FILE_SIZE_MB;
 
   protected readonly status = signal<UploadStatus>('idle');
   protected readonly fileName = signal<string | null>(null);
@@ -148,6 +157,13 @@ export class OddsPageComponent {
 
     if (!file.name.toLowerCase().endsWith('.json')) {
       this.fail(file.name, [{ path: '', message: 'must be a .json file' }]);
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      const sizeMb = (file.size / 1024 / 1024).toFixed(1);
+      this.fail(file.name, [
+        { path: '', message: `must be at most ${MAX_FILE_SIZE_MB} MB (this file is ${sizeMb} MB)` },
+      ]);
       return;
     }
 

@@ -2,6 +2,14 @@
 export const MAX_COUNTDOWN = 100000;
 export const MAX_BOUNTY_HUNTERS = 10000;
 
+/**
+ * Largest file read in the browser (frontend only). A file at the limits above, pretty-printed
+ * with long planet names, is under 1 MB; anything much bigger cannot be valid and would only
+ * freeze the page while it is read and parsed.
+ */
+export const MAX_FILE_SIZE_MB = 2;
+export const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
+
 export interface BountyHunter {
   planet: string;
   day: number;
@@ -18,9 +26,7 @@ export interface ValidationError {
   message: string;
 }
 
-export type ParseResult =
-  | { ok: true; empire: Empire }
-  | { ok: false; errors: ValidationError[] };
+export type ParseResult = { ok: true; empire: Empire } | { ok: false; errors: ValidationError[] };
 
 /**
  * Parses the text of an `empire.json` file and validates it with the backend rules.

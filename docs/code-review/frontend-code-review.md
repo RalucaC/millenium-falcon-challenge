@@ -36,7 +36,7 @@ Other changes since the review: upload locked with a spinner while processing;
 | B3 | Medium | ✅ | `odds-page.ts` | A file dropped outside the drop zone made the browser leave the app |
 | B4 | Medium | ✅ | `core/api-error.ts` | Every non-400 failure read "Could not reach the server" |
 | B5 | High | ⬜ | `odds.service.ts`, `server.ts` | No client or proxy timeout; with the upload lock, a hang locks the page |
-| B6 | Medium | ⬜ | `odds-page.ts` | No file size limit before reading and parsing |
+| B6 | Medium | ✅ | `odds-page.ts` | No file size limit before reading and parsing |
 | B7 | Low | ⬜ | `empire.model.ts` | `Number.isInteger` accepts values the backend rejects (`1e21`, unsafe integers) |
 | B8 | Low | ✅ | `core/api-error.ts` | Unexpected error bodies gave messages like `0: …` or `[object Object]` |
 | B9 | Low | ⬜ | `odds-page.html` | `dragleave` on child elements makes the highlight flicker |
@@ -89,9 +89,14 @@ What the backend and proxy send:
   browser).
 - Related: [Cancel button while loading](../todo.md#cancel-button-while-loading).
 
+### B6 ✅ File size limit
+
+**Fix:** `load()` rejects files over `MAX_FILE_SIZE_MB` (2 MB, `empire.model.ts`) before reading
+them: "must be at most 2 MB (this file is 300.0 MB)". A file at the backend limits is under
+1 MB. The drop zone hint shows the limit.
+
 ### Open items, short
 
-- **B6:** check `file.size` before reading (valid files are a few hundred KB; reject > 1-2 MB).
 - **B7:** use `Number.isSafeInteger`; `1.0` is accepted as `1` (harmless, worth a comment).
 - **B9:** ignore `dragleave` when `relatedTarget` is inside the zone.
 - **B10:** add a favicon to `public/` (the folder is empty and untracked).
@@ -166,7 +171,7 @@ Suggestions:
 | P1 | 🟡 | Rename (✅), favicon | §4, B10 |
 | P1 | ⬜ | `strict`, ESLint, CI scripts | §4 |
 | P1 | ⬜ | Security headers, `xfwd`, exact proxy path, health check | §4, B11 |
-| P2 | 🟡 | Stray drops (✅), drag flicker, file size limit | B3, B6, B9 |
+| P2 | 🟡 | Stray drops (✅), file size limit (✅), drag flicker | B3, B6, B9 |
 | P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |
 | P2 | ⬜ | Single state union, extract orchestration | §6 |
 | P3 | ⬜ | `Number.isSafeInteger`, live-region cleanup | B7, B12 |
