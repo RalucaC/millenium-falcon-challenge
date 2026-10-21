@@ -56,9 +56,15 @@ export class OddsPageComponent {
   protected readonly planetCount = computed(
     () => new Set(this.empire()?.bounty_hunters.map((h) => h.planet)).size,
   );
+  /** A file is being read or its odds computed: the upload is locked until it is done. */
+  protected readonly busy = computed(
+    () => this.status() === 'reading' || this.apiStatus() === 'loading',
+  );
 
   /** The pending POST /odds, cancelled when a new file is chosen or the page is destroyed. */
   private request: Subscription | null = null;
+  /** Identifies the latest load; a read that finishes after a newer file or error is ignored. */
+  private loadId = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
@@ -67,7 +73,7 @@ export class OddsPageComponent {
   protected onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (file) {
+    if (file && !this.busy()) {
       void this.load(file);
     }
     // Reset so that choosing the same file again still triggers a change event.
@@ -75,7 +81,14 @@ export class OddsPageComponent {
   }
 
   protected onDragOver(event: DragEvent): void {
+    // Always prevent the default, otherwise the browser would open the dropped file.
     event.preventDefault();
+    if (this.busy()) {
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'none';
+      }
+      return;
+    }
     this.dragging.set(true);
   }
 
@@ -87,7 +100,7 @@ export class OddsPageComponent {
     event.preventDefault();
     this.dragging.set(false);
     const files = event.dataTransfer?.files;
-    if (!files || files.length === 0) {
+    if (this.busy() || !files || files.length === 0) {
       return;
     }
     if (files.length > 1) {
@@ -102,6 +115,8 @@ export class OddsPageComponent {
   }
 
   private async load(file: File): Promise<void> {
+    const loadId = ++this.loadId;
+    console.log(`Loading file ${file.name} (loadId=${loadId})`);
     this.fileName.set(file.name);
     this.empire.set(null);
     this.errors.set([]);
@@ -117,7 +132,12 @@ export class OddsPageComponent {
     try {
       text = await file.text();
     } catch {
-      this.fail(file.name, [{ path: '', message: 'could not read the file' }]);
+      if (loadId === this.loadId) {
+        this.fail(file.name, [{ path: '', message: 'could not read the file' }]);
+      }
+      return;
+    }
+    if (loadId !== this.loadId) {
       return;
     }
 
@@ -133,7 +153,9 @@ export class OddsPageComponent {
 
   /** Sends a valid file to the backend right away (single-purpose page, plan F3). */
   private submit(empire: Empire): void {
+    this.request?.unsubscribe();
     this.apiStatus.set('loading');
+
     this.request = this.oddsService.computeOdds(empire).subscribe({
       next: (response) => {
         this.response.set(response);
@@ -156,6 +178,9 @@ export class OddsPageComponent {
   }
 
   private fail(fileName: string | null, errors: ValidationError[]): void {
+    // An error (e.g. a multi-file drop) replaces any read still in progress.
+    this.loadId++;
+    console.log(`Failed to load file ${fileName} (loadId=${this.loadId})`);
     this.fileName.set(fileName);
     this.empire.set(null);
     this.errors.set(errors);

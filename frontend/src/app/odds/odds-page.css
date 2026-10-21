@@ -44,6 +44,34 @@ h1 {
   background: var(--tatooine-sand);
 }
 
+/* Locked while a file is read and its odds computed. */
+.drop-zone.busy {
+  border-color: var(--deathstar-600);
+  background: var(--deathstar-800);
+  cursor: progress;
+}
+
+.spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--deathstar-600);
+  border-top-color: var(--tatooine-yellow);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 .drop-zone:focus-within {
   outline: 3px solid var(--hoth-blue);
   outline-offset: 3px;

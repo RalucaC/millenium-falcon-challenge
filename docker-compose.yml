@@ -6,6 +6,20 @@ services:
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
+    # `docker compose watch` rebuilds and restarts the service when its sources change.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend
+          ignore:
+            - db.sqlite3
+            - "**/__pycache__"
+        - action: rebuild
+          path: ./odds-core
+          ignore:
+            - "**/__pycache__"
+            - "**/*.egg-info"
+            - "**/.pytest_cache"
 
   # Angular SSR server; the browser only talks to this origin (it will forward /odds to the backend).
   frontend:
@@ -17,6 +31,14 @@ services:
       NG_ALLOWED_HOSTS: localhost
     depends_on:
       - backend
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend
+          ignore:
+            - node_modules/
+            - dist/
+            - .angular/
 
   # give-me-the-odds CLI, built from the same odds_core library as the backend.
   # Not started by `docker compose up`; run it with, e.g.:
