@@ -74,3 +74,18 @@ frontend and proxy timeouts (B5) cannot be chosen until the real computation tim
   the upload lock and spinner stay until the job ends or is cancelled.
 - Update the API docs, `docker-compose.yml` (worker and queue services) and the production
   architecture (`docs/prod_architecture.md`).
+
+### Production settings for Django
+
+**Problem:** `backend/mysite/settings.py` runs with `DEBUG = True` (unknown `/api/...` paths show
+Django's debug page, which lists the URL patterns), `ALLOWED_HOSTS = ["*"]` and a hard-coded
+`SECRET_KEY`.
+
+**Wanted:** read them from environment variables, with production values:
+
+- `DEBUG = False`;
+- `ALLOWED_HOSTS = ["millenium-falcon.getwebstack.com"]` (the SSR proxy forwards the browser's
+  `Host` header unchanged), plus `localhost` / `backend` for local runs and Docker Compose;
+- `SECRET_KEY` from a secret, not the repository;
+- if the client IP is needed (logs, rate limiting), read it from `X-Forwarded-For` (set by the SSR
+  proxy), trusting only the last hop.

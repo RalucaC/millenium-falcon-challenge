@@ -140,7 +140,7 @@ announces errors once, like the other status changes.
 | Build | ✅ | Scaffold names (`angular-router-sample`) renamed to `millenium-falcon` everywhere except `app.spec.ts` (§5) |
 | Build | ✅ | `strict`, `noUncheckedIndexedAccess`, `strictTemplates`, `typeCheckHostBindings` enabled; 6 unchecked-index errors fixed without `!` |
 | Build | ✅ | ESLint (`angular-eslint` 22, incl. template accessibility rules); scripts `lint`, `test:ci`, `format`, `format:check` |
-| Build | ⬜ | `allowedHosts` / `NG_ALLOWED_HOSTS` only allow `localhost`; set the real domain in production |
+| Build | ✅ | Production host `millenium-falcon.getwebstack.com` in `angular.json` `allowedHosts`; `NG_ALLOWED_HOSTS=localhost` adds local runs (the lists are joined). API on the same domain under `/api/`. Django side: [production settings](../todo.md#production-settings-for-django) |
 | Build | ⬜ | Limits copied from `odds_core`; a contract test would prevent drift |
 | SSR server | ✅ | Security headers with `helmet`; CSP with the inline scripts' `sha256` hashes, read from the built pages at startup (Angular `autoCsp` does not work with SSR); built server only, not under `ng serve`. No `X-Powered-By` |
 | SSR server | ⬜ | No proxy timeout (B5) |
@@ -207,7 +207,7 @@ Suggestions:
 | P1 | ✅ | `npm audit fix` (`braces` accepted, `vite` waits for Angular) | §4 Dependencies |
 | P1 | ✅ | Docker: `HEALTHCHECK`, `init`, pinned base image, `.dockerignore` | §4 Docker |
 | P1 | ✅ | `strict` + `strictTemplates`, ESLint, `lint` / `test:ci` scripts | §4 Build |
-| P1 | ⬜ | Real domain in `allowedHosts` / `NG_ALLOWED_HOSTS` (deployment config) | §4 Build |
+| P1 | ✅ | Real domain in `allowedHosts` (`millenium-falcon.getwebstack.com`) | §4 Build |
 | P2 | ✅ | Stray drops, file size limit, drag flicker | B3, B6, B9 |
 | P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |
 | P2 | ⬜ | Single state union, extract orchestration | §6 |
