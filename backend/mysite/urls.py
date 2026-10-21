@@ -3,5 +3,6 @@ from django.urls import include, path
 
 urlpatterns = [
     path("", lambda request: HttpResponse("Hello World")),
-    path("", include("odds.urls")),
+    # Every API route lives under /api/, so the frontend proxies exactly that prefix.
+    path("api/", include("odds.urls")),
 ]

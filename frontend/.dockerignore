@@ -2,3 +2,7 @@ node_modules
 dist
 .angular
 .vscode
+.git
+.gws
+coverage
+*.md

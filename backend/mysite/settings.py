@@ -11,7 +11,7 @@ ROOT_URLCONF = "mysite.urls"
 DATABASES = {}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# POST /odds only, never /odds/
+# POST /api/odds only, never /api/odds/
 APPEND_SLASH = False
 
 REST_FRAMEWORK = {

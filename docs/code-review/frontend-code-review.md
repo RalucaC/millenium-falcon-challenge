@@ -37,12 +37,12 @@ Other changes since the review: upload locked with a spinner while processing;
 | B4 | Medium | ✅ | `core/api-error.ts` | Every non-400 failure read "Could not reach the server" |
 | B5 | High | ⬜ | `odds.service.ts`, `server.ts` | No client or proxy timeout; with the upload lock, a hang locks the page |
 | B6 | Medium | ✅ | `odds-page.ts` | No file size limit before reading and parsing |
-| B7 | Low | ⬜ | `empire.model.ts` | `Number.isInteger` accepts values the backend rejects (`1e21`, unsafe integers) |
+| B7 | Low | ✅ | `empire.model.ts` | `Number.isInteger` accepts values the backend rejects (`1e21`, unsafe integers) |
 | B8 | Low | ✅ | `core/api-error.ts` | Unexpected error bodies gave messages like `0: …` or `[object Object]` |
-| B9 | Low | ⬜ | `odds-page.html` | `dragleave` on child elements makes the highlight flicker |
+| B9 | Low | ✅ | `odds-page.html` | `dragleave` on child elements makes the highlight flicker |
 | B10 | Low | ✅ | `index.html`, `public/` | `favicon.ico` referenced but missing |
 | B11 | Low | ✅ | `server.ts` | Proxy `pathFilter: '/odds'` was a prefix match (`/oddsX`, `/odds/...` also reached Django) |
-| B12 | Low | ⬜ | `odds-page.html` | `role="alert"` inside an `aria-live` region: errors may be announced twice |
+| B12 | Low | ✅ | `odds-page.html` | `role="alert"` inside an `aria-live` region: errors may be announced twice |
 
 ### B1 ✅ Overlapping file reads
 
@@ -108,11 +108,16 @@ service, the dev proxy (`proxy.conf.json`) and the SSR proxy (`pathFilter: '/api
 path is the same everywhere. Only `/api/...` reaches Django (`/odds`, `/apiX` → Angular 404).
 Still open (backend): `DEBUG = True`, so unknown `/api/...` paths show Django's debug 404 page.
 
-### Open items, short
+### B12 ✅ Double announcements
 
-- **B7:** use `Number.isSafeInteger`; `1.0` is accepted as `1` (harmless, worth a comment).
-- **B9:** ignore `dragleave` when `relatedTarget` is inside the zone.
-- **B12:** keep one live-region mechanism.
+**Fix:** removed `role="alert"` from the two error blocks; the `aria-live="polite"` status section
+announces errors once, like the other status changes.
+
+### B7 ✅ / B9 ✅ Small fixes
+
+- **B7:** integers above `Number.MAX_SAFE_INTEGER` are rejected ("must be at most
+  9007199254740991"); a comment explains why `6.0` passes (sent as `6`).
+- **B9:** `onDragLeave` ignores moves onto a child of the drop zone (`relatedTarget` inside it).
 
 ## 3. Correct as is
 
@@ -132,15 +137,24 @@ Still open (backend): `DEBUG = True`, so unknown `/api/...` paths show Django's 
 | Build | ⬜ | No ESLint, no `lint` / `test:ci` scripts |
 | Build | ⬜ | `allowedHosts` / `NG_ALLOWED_HOSTS` only allow `localhost`; set the real domain in production |
 | Build | ⬜ | Limits copied from `odds_core`; a contract test would prevent drift |
-| SSR server | ⬜ | No security headers (CSP, `X-Content-Type-Options`, HSTS…); `X-Powered-By` sent |
-| SSR server | ⬜ | No proxy timeout (B5); proxy errors not logged |
-| SSR server | ⬜ | No `xfwd`: Django never sees the client IP |
+| SSR server | ✅ | Security headers with `helmet`; CSP with the inline scripts' `sha256` hashes, read from the built pages at startup (Angular `autoCsp` does not work with SSR); built server only, not under `ng serve`. No `X-Powered-By` |
+| SSR server | ⬜ | No proxy timeout (B5) |
+| SSR server | ✅ | Proxy errors logged (a plugin: `on.error` would disable the default 504 answer) |
+| SSR server | ✅ | `xfwd`: Django gets `X-Forwarded-For/-Host/-Proto/-Port` (it must trust only the last hop) |
 | SSR server | ⬜ | No rate limiting or body size limit at the edge |
-| SSR server | ⬜ | `maxAge: '1y'` also applies to non-hashed files |
-| SSR server | ⬜ | No health endpoint, no `SIGTERM` handling |
-| Docker | ⬜ | No `HEALTHCHECK`, no `init`; base image not pinned; `.dockerignore` misses `.git` |
+| SSR server | ✅ | Hashed files cached 1 year (`immutable`), other files `no-cache` |
+| SSR server | ✅ | `GET /healthz` → `{"status":"ok"}` |
+| SSR server | ✅ | `SIGTERM`/`SIGINT`: stop accepting connections, finish running requests, exit (8 s cap) |
+| Dependencies | ✅ | `npm audit fix`: `http-proxy-middleware` 3.0.5 → 3.0.7 (its advisories fixed) |
+| Dependencies | 🟡 | Accepted: `braces` (via `micromatch`) has no patched version; only reached for glob `pathFilter`s, and ours is the plain string `/api/` |
+| Dependencies | ⬜ | Dev only: `@angular/build` 22.2.3 pins `vite` 8.3.0 (`launch-editor`, Windows); update with the next Angular patch, or force `vite` 8.3.4 with npm `overrides` |
+| Docker | ✅ | `HEALTHCHECK` calling `/healthz` with Node (no curl in the slim image) |
+| Docker | ✅ | No `init` needed: `node` runs as PID 1 and handles `SIGTERM` itself (`docker stop` ≈ 0.3 s) |
+| Docker | ✅ | Base image pinned to `node:22.23.4-slim` (`NODE_IMAGE` build arg, both stages) |
+| Docker | ✅ | `.dockerignore` adds `.git`, `.gws`, `coverage`, `*.md` |
 | Observability | 🟡 | API errors logged to the console (B4); no error reporting service (Sentry or similar) |
-| UX | ⬜ | No retry after an API error; no `<meta name="description">` |
+| UX | ⬜ | No retry after an API error |
+| UX | ✅ | `<meta name="description">` added |
 | UX | ✅ | Loading spinner while processing (upload lock) |
 
 ## 5. Tests (deferred to the end)
@@ -165,11 +179,11 @@ Suggestions:
    invalid combinations cannot exist.
 2. Move read → parse → submit into a service or an RxJS `switchMap` pipeline.
 3. Split `empire.model.ts` into types and validation; use `Object.hasOwn` instead of `in`.
-4. Run Prettier on the whole project (4-space files, trailing whitespace, long imports).
-5. Leftovers: empty `app.css`, `imports: []` in `OddsPageComponent`, debug `console.log`s in
-   `odds-page.ts`.
+4. ✅ Prettier run on the whole project (`src/`, `angular.json`, `tsconfig.*.json`).
+5. ✅ Leftovers removed: empty `app.css`, `imports: []`, debug `console.log`s, unused
+   `favicon.webp`.
 6. State rules in comments instead of `plan F3` / `plan B5` references.
-7. Inject the API base URL (`API_BASE_URL` token) instead of hard-coding `/odds`.
+7. Inject the API base URL (`API_BASE_URL` token) instead of hard-coding `/api/odds`.
 
 ## 7. Action list
 
@@ -179,10 +193,18 @@ Suggestions:
 | P0 | ⬜ | Timeouts, after [measuring the backend](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed) | B5 |
 | P1 | ✅ | Error messages and logging | B4, B8 |
 | P1 | ✅ | Rename, favicon | §4, B10 |
-| P1 | ⬜ | `strict`, ESLint, CI scripts | §4 |
-| P1 | 🟡 | Exact proxy path (✅), security headers, `xfwd`, health check | §4, B11 |
-| P2 | 🟡 | Stray drops (✅), file size limit (✅), drag flicker | B3, B6, B9 |
+| P1 | ✅ | Exact proxy path | B11 |
+| P1 | ✅ | Security headers (`helmet`), no `X-Powered-By` | §4 SSR |
+| P1 | ✅ | `xfwd` (client IP to Django) | §4 SSR |
+| P1 | ✅ | Log proxy errors | §4 SSR |
+| P1 | ✅ | Long cache only for hashed files | §4 SSR |
+| P1 | ✅ | `/healthz` endpoint and `SIGTERM` handling | §4 SSR |
+| P1 | ✅ | `npm audit fix` (`braces` accepted, `vite` waits for Angular) | §4 Dependencies |
+| P1 | ✅ | Docker: `HEALTHCHECK`, `init`, pinned base image, `.dockerignore` | §4 Docker |
+| P1 | ⬜ | `strict` + `strictTemplates`, ESLint, `lint` / `test:ci` scripts | §4 Build |
+| P1 | ⬜ | Real domain in `allowedHosts` / `NG_ALLOWED_HOSTS` (deployment config) | §4 Build |
+| P2 | ✅ | Stray drops, file size limit, drag flicker | B3, B6, B9 |
 | P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |
 | P2 | ⬜ | Single state union, extract orchestration | §6 |
-| P3 | ⬜ | `Number.isSafeInteger`, live-region cleanup | B7, B12 |
+| P3 | ✅ | Live-region cleanup, `Number.isSafeInteger`, Prettier, leftovers, meta description | B7, B12, §4, §6 |
 | Last | ⬜ | Tests | B2, §5 |
