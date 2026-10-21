@@ -14,7 +14,9 @@ Status markers used below: ✅ fixed · 🟡 partially fixed · ⬜ open.
 | B1 Race between overlapping reads | ✅ Fixed | Load token in `load()`/`fail()`, `submit()` cancels the previous request; the upload is also locked while busy (see below). Tests in `odds-page.spec.ts`. |
 | Upload lock while processing (new, not in the original review) | ✅ Added | `busy` state: file input disabled, drops ignored, spinner shown until the file is processed and the API has answered. |
 | §4.1 Scaffold names | 🟡 Partial | Renamed in `package.json`, `README.md` and the page `<title>`. Still `angular-router-sample` in `angular.json` (so the build output is still `dist/angular-router-sample`), in the frontend `Dockerfile` and in `app.spec.ts`. The `serve:ssr:millenium-falcon` script now points to `dist/millenium-falcon/...`, which does not exist until `angular.json` is renamed too. The unused `AppComponent.title` is still there. |
+| B3 Drop outside the drop zone leaves the app | ✅ Fixed | Document-level `dragover`/`drop` handlers on the page: drags outside the zone show the "not allowed" cursor and their drop is ignored. |
 | B5 No timeouts | ⬜ Open, **more urgent** | With the upload lock, a hanging backend now locks the upload until the page is reloaded. |
+| B2 Stale, failing test | ➡️ Moved | Removed from this review; tests are done at the end (see `docs/todo.md`). |
 | Everything else | ⬜ Open | |
 
 Other changes made since the review (not review items): `docker-compose.yml` now has
@@ -58,8 +60,7 @@ with limited impact or likelihood; **Low** = edge case or minor UX issue.
 | # | Severity | Status | Location | Issue |
 |---|---|---|---|---|
 | B1 | High | ✅ Fixed | `odds-page.ts:104-132` | Race between overlapping file reads: an older file can overwrite a newer one, and a request leaks |
-| B2 | High | ⬜ Open | `app.spec.ts:18-23` | The only meaningful test is stale and fails, so CI (if any) is red / tests are ignored |
-| B3 | Medium | ⬜ Open | `odds-page.html`, `odds-page.ts` | Dropping a file outside the drop zone makes the browser open the file and leave the app |
+| B3 | Medium | ✅ Fixed | `odds-page.html`, `odds-page.ts` | Dropping a file outside the drop zone makes the browser open the file and leave the app |
 | B4 | Medium | ⬜ Open | `odds.service.ts:25-35` | Every non-400 failure is reported as "Could not reach the server" |
 | B5 | Medium → High | ⬜ Open | `odds.service.ts:16-18`, `server.ts:21-26` | No timeout on the HTTP call or the proxy: the UI can stay on "Computing the odds…" forever (and, since the upload lock, the upload stays disabled) |
 | B6 | Medium | ⬜ Open | `odds-page.ts:104-122` | No file size limit before `file.text()` + `JSON.parse` |
@@ -101,20 +102,13 @@ token is no longer current after each `await`; make `submit()` cancel any existi
 itself. Alternatively, model the flow as an RxJS stream with `switchMap` (file → read →
 parse → POST), which gives cancellation for free.
 
-### B2 (High): stale, failing test
+### B3 (Medium): dropping outside the drop zone leaves the app ✅ Fixed
 
-`app.spec.ts` expects `<h1>Hello, angular-router-sample</h1>`, which is the Angular CLI
-scaffold. `AppComponent` only renders `<router-outlet>`. `ng test` fails:
-
-```
-FAIL src/app/app.spec.ts > AppComponent > should render title
-AssertionError: the given combination of arguments (undefined and string) is invalid ...
-```
-
-A permanently failing suite trains people to ignore test results. See §5 for what should be
-tested instead.
-
-### B3 (Medium): dropping outside the drop zone leaves the app
+> **Fix:** `OddsPageComponent` listens to `dragover` and `drop` on `document` (`host`
+> bindings). Events coming from the drop zone are already `defaultPrevented` by its own
+> handlers and are left alone; any other drag gets `preventDefault()` and
+> `dropEffect = 'none'`, so the cursor shows that dropping is not allowed and a drop does
+> nothing.
 
 Only the `<label class="drop-zone">` calls `preventDefault()` on `dragover`/`drop`. If the
 user releases the file a few pixels outside it, the browser's default action runs: it opens
@@ -284,7 +278,7 @@ To improve:
 
 ## 5. Tests
 
-Current state: one spec file (`app.spec.ts`), scaffold-generated, one test failing (B2). There
+Current state: one spec file (`app.spec.ts`), scaffold-generated, one test failing (`should render title`, it still expects the scaffold `<h1>`). There
 is **no** coverage of the actual logic.
 
 Recommended minimum, by value:
@@ -347,12 +341,11 @@ Recommended minimum, by value:
 | Priority | Status | Action | Fixes |
 |---|---|---|---|
 | P0 | ✅ Done | Guard `load()` against stale reads; make `submit()` cancel the previous request | B1 |
-| P0 | ⬜ Open | Replace the scaffold test with real tests for `parseEmpire`, `toErrorMessages` and the page (page tests started in `odds-page.spec.ts`) | B2, §5 |
 | P0 | ⬜ Open | Add client and proxy timeouts (raised from P1: the upload lock depends on them) | B5 |
 | P1 | 🟡 Partial | Rename the project/title, remove scaffold leftovers, add favicon | §4.1, B10 |
 | P1 | ⬜ Open | Enable `strict` + `strictTemplates`; add ESLint and `lint`/`test:ci` scripts | §4.1 |
 | P1 | ⬜ Open | Improve error classification and logging | B4, B8 |
 | P1 | ⬜ Open | Security headers, `xfwd`, exact proxy path, health check, signal handling | §4.2, §4.3, B11 |
-| P2 | ⬜ Open | Prevent page navigation on stray drops; fix drag flicker; file size limit | B3, B6, B9 |
+| P2 | 🟡 Partial | Prevent page navigation on stray drops (✅ done); fix drag flicker; file size limit | B3, B6, B9 |
 | P2 | ⬜ Open | Single state union for the page; extract orchestration | §6 |
 | P3 | ⬜ Open | `Number.isSafeInteger`, a11y live-region cleanup, retry button | B7, B12, §4.5 |

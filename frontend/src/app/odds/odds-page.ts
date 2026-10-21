@@ -17,6 +17,10 @@ const MAX_ERRORS_SHOWN = 50;
   selector: 'app-odds-page',
   styleUrl: './odds-page.css',
   templateUrl: './odds-page.html',
+  host: {
+    '(document:dragover)': 'onDocumentDragOver($event)',
+    '(document:drop)': 'onDocumentDrop($event)',
+  },
 })
 export class OddsPageComponent {
   private readonly oddsService = inject(OddsService);
@@ -108,6 +112,25 @@ export class OddsPageComponent {
       return;
     }
     void this.load(files[0]);
+  }
+
+  /**
+   * A file dropped outside the drop zone would make the browser open it and leave the app.
+   * Events from the drop zone arrive here already handled (`defaultPrevented`); any other
+   * drag over the page shows the "not allowed" cursor and its drop is ignored.
+   */
+  protected onDocumentDragOver(event: DragEvent): void {
+    if (event.defaultPrevented) {
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'none';
+    }
+  }
+
+  protected onDocumentDrop(event: DragEvent): void {
+    event.preventDefault();
   }
 
   protected formatError(error: ValidationError): string {
