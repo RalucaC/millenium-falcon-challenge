@@ -60,7 +60,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="give-me-the-odds",
         description="Print the probability (in %) that the Millennium Falcon reaches its arrival in time.",
     )
-    parser.add_argument("config", help="path to millennium-falcon.json (routes_db is resolved relative to it)")
+    parser.add_argument("config", help="path to millennium-falcon.json (routes_db is either absolute or resolved relative to it)")
     parser.add_argument("empire", help="path to empire.json")
     args = parser.parse_args(argv)
 
