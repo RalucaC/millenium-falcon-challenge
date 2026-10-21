@@ -75,7 +75,7 @@ export class OddsPageComponent {
     () => this.status() === 'reading' || this.apiStatus() === 'loading',
   );
 
-  /** The pending POST /odds, cancelled when a new file is chosen or the page is destroyed. */
+  /** The pending POST /api/odds, cancelled when a new file is chosen or the page is destroyed. */
   private request: Subscription | null = null;
   /** Identifies the latest load; a read that finishes after a newer file or error is ignored. */
   private loadId = 0;

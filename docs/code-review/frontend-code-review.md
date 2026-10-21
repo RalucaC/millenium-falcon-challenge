@@ -40,8 +40,8 @@ Other changes since the review: upload locked with a spinner while processing;
 | B7 | Low | ⬜ | `empire.model.ts` | `Number.isInteger` accepts values the backend rejects (`1e21`, unsafe integers) |
 | B8 | Low | ✅ | `core/api-error.ts` | Unexpected error bodies gave messages like `0: …` or `[object Object]` |
 | B9 | Low | ⬜ | `odds-page.html` | `dragleave` on child elements makes the highlight flicker |
-| B10 | Low | ⬜ | `index.html`, `public/` | `favicon.ico` referenced but missing |
-| B11 | Low | ⬜ | `server.ts` | Proxy `pathFilter: '/odds'` is a prefix match (`/odds/...` also reaches Django) |
+| B10 | Low | ✅ | `index.html`, `public/` | `favicon.ico` referenced but missing |
+| B11 | Low | ✅ | `server.ts` | Proxy `pathFilter: '/odds'` was a prefix match (`/oddsX`, `/odds/...` also reached Django) |
 | B12 | Low | ⬜ | `odds-page.html` | `role="alert"` inside an `aria-live` region: errors may be announced twice |
 
 ### B1 ✅ Overlapping file reads
@@ -95,13 +95,23 @@ What the backend and proxy send:
 them: "must be at most 2 MB (this file is 300.0 MB)". A file at the backend limits is under
 1 MB. The drop zone hint shows the limit.
 
+### B10 ✅ Favicon
+
+**Fix:** stormtrooper helmet: `public/favicon.png` (256 px, cropped to the helmet, transparent background) plus a
+`favicon.ico` (16/32/48 px) generated from it, both linked in `index.html`. Favicons are not
+hashed, so `maxAge: '1y'` (§4) keeps an old icon cached after a change.
+
+### B11 ✅ API under `/api/`
+
+**Fix:** the API moved to `POST /api/odds` in Django (`mysite/urls.py`: `path("api/", ...)`), the
+service, the dev proxy (`proxy.conf.json`) and the SSR proxy (`pathFilter: '/api/'`), so the
+path is the same everywhere. Only `/api/...` reaches Django (`/odds`, `/apiX` → Angular 404).
+Still open (backend): `DEBUG = True`, so unknown `/api/...` paths show Django's debug 404 page.
+
 ### Open items, short
 
 - **B7:** use `Number.isSafeInteger`; `1.0` is accepted as `1` (harmless, worth a comment).
 - **B9:** ignore `dragleave` when `relatedTarget` is inside the zone.
-- **B10:** add a favicon to `public/` (the folder is empty and untracked).
-- **B11:** forward only `/odds` exactly (or move the API under `/api/`). The backend also runs
-  with `DEBUG = True`, so unknown paths show Django's debug page.
 - **B12:** keep one live-region mechanism.
 
 ## 3. Correct as is
@@ -168,9 +178,9 @@ Suggestions:
 | P0 | ✅ | Stale reads, request cancellation, upload lock | B1 |
 | P0 | ⬜ | Timeouts, after [measuring the backend](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed) | B5 |
 | P1 | ✅ | Error messages and logging | B4, B8 |
-| P1 | 🟡 | Rename (✅), favicon | §4, B10 |
+| P1 | ✅ | Rename, favicon | §4, B10 |
 | P1 | ⬜ | `strict`, ESLint, CI scripts | §4 |
-| P1 | ⬜ | Security headers, `xfwd`, exact proxy path, health check | §4, B11 |
+| P1 | 🟡 | Exact proxy path (✅), security headers, `xfwd`, health check | §4, B11 |
 | P2 | 🟡 | Stray drops (✅), file size limit (✅), drag flicker | B3, B6, B9 |
 | P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |
 | P2 | ⬜ | Single state union, extract orchestration | §6 |

@@ -45,7 +45,7 @@ Per request
 - k = min(k1, k2); odds = 100 * 0.9^k (probability of success)
 
 API Endpoint:
-POST /odds
+POST /api/odds
 Payload:
 {
   "countdown": 6, 

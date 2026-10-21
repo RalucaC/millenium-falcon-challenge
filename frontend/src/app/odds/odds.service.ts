@@ -12,8 +12,8 @@ export interface OddsResponse {
 export class OddsService {
   private readonly http = inject(HttpClient);
 
-  /** POST /odds with the Empire data, as `{countdown, bounty_hunters}`. */
+  /** POST /api/odds with the Empire data, as `{countdown, bounty_hunters}`. */
   computeOdds(empire: Empire): Observable<OddsResponse> {
-    return this.http.post<OddsResponse>('/odds', empire);
+    return this.http.post<OddsResponse>('/api/odds', empire);
   }
 }

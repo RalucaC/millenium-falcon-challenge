@@ -66,7 +66,7 @@ describe('OddsPageComponent', () => {
 
     expect(page.fileName()).toBe('a.json');
     expect(page.status()).toBe('valid');
-    expect(http.expectOne('/odds').request.body.countdown).toBe(6);
+    expect(http.expectOne('/api/odds').request.body.countdown).toBe(6);
   });
 
   it('stays locked until the API responds, then unlocks', async () => {
@@ -75,7 +75,7 @@ describe('OddsPageComponent', () => {
 
     select(a.file);
     await finishRead(a);
-    const request = http.expectOne('/odds');
+    const request = http.expectOne('/api/odds');
     expect(page.busy()).toBe(true);
 
     drop(b.file);
@@ -92,7 +92,7 @@ describe('OddsPageComponent', () => {
 
     select(a.file);
     await finishRead(a);
-    http.expectOne('/odds').flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectOne('/api/odds').flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(page.apiStatus()).toBe('error');
     expect(page.busy()).toBe(false);
@@ -106,6 +106,6 @@ describe('OddsPageComponent', () => {
 
     expect(page.status()).toBe('invalid');
     expect(page.busy()).toBe(false);
-    http.expectNone('/odds');
+    http.expectNone('/api/odds');
   });
 });

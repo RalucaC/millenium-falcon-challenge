@@ -14,14 +14,15 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Forward the odds API to the Django backend (API_URL, e.g. http://backend:8000), so the
- * browser only ever talks to this origin. Registered before the Angular handler.
- * `pathFilter` keeps the full `/odds` path (mounting with `app.use('/odds', ...)` would strip it).
+ * Forward the API (everything under `/api/`) to the Django backend (API_URL, e.g.
+ * http://backend:8000), so the browser only ever talks to this origin. Registered before the
+ * Angular handler. `pathFilter` is a prefix match and keeps the full path (mounting with
+ * `app.use('/api', ...)` would strip it); the trailing slash keeps `/apiX` out.
  */
 app.use(
   createProxyMiddleware({
     target: process.env['API_URL'] || 'http://localhost:8000',
-    pathFilter: '/odds',
+    pathFilter: '/api/',
   }),
 );
 

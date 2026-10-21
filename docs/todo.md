@@ -6,7 +6,7 @@
 
 **Problem:** while a file is processed, the upload is locked (spinner on the drop zone). If
 processing hangs, either in the frontend (e.g. reading or parsing a very large file) or in the
-backend (slow or stuck `POST /odds`), the user has no way out except reloading the page.
+backend (slow or stuck `POST /api/odds`), the user has no way out except reloading the page.
 
 **Wanted:** a **Cancel** button on the drop zone, shown only while loading, that:
 
@@ -36,7 +36,7 @@ backend (slow or stuck `POST /odds`), the user has no way out except reloading t
 
 ### Measure the odds computation on large data, then move it to a background job if needed
 
-**Problem:** `POST /odds` computes the odds inside the HTTP request. The algorithm is suspected
+**Problem:** `POST /api/odds` computes the odds inside the HTTP request. The algorithm is suspected
 to be slow on large inputs, and the request is cut at **30 s** by gunicorn's default worker
 timeout (verified, see review item B5): the worker is killed and the user gets an HTML 500. The
 frontend and proxy timeouts (B5) cannot be chosen until the real computation time is known.
@@ -62,10 +62,10 @@ frontend and proxy timeouts (B5) cannot be chosen until the real computation tim
 
 **Step 3 (if needed): background job processing.**
 
-- `POST /odds` validates the Empire data, starts a job and answers `202 Accepted` with a job id.
-- `GET /odds/jobs/{id}` returns the job status (`pending`, `running`, `done` with the odds,
+- `POST /api/odds` validates the Empire data, starts a job and answers `202 Accepted` with a job id.
+- `GET /api/odds/jobs/{id}` returns the job status (`pending`, `running`, `done` with the odds,
   `failed` with an error).
-- `DELETE /odds/jobs/{id}` cancels the job and stops the computation (needed by the frontend
+- `DELETE /api/odds/jobs/{id}` cancels the job and stops the computation (needed by the frontend
   Cancel button, which today can only cancel the HTTP request).
 - Run jobs in a worker process (e.g. a task queue such as Celery or RQ with Redis, or a simple
   process pool for a single instance), with a per-job time limit, a limit on concurrent jobs,

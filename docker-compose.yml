@@ -1,5 +1,5 @@
 services:
-  # Django + DRF API (POST /odds). Uses the odds_core library.
+  # Django + DRF API (POST /api/odds). Uses the odds_core library.
   backend:
     build:
       context: .
@@ -21,7 +21,7 @@ services:
             - "**/*.egg-info"
             - "**/.pytest_cache"
 
-  # Angular SSR server; the browser only talks to this origin (it will forward /odds to the backend).
+  # Angular SSR server; the browser only talks to this origin (it forwards /api/ to the backend).
   frontend:
     build: ./frontend
     ports:
