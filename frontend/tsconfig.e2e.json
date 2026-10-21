@@ -1,0 +1,9 @@
+/* End-to-end tests (Playwright). Playwright only strips types, so `tsc -p tsconfig.e2e.json` checks them. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}
