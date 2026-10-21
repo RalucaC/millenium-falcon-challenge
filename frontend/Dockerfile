@@ -13,7 +13,7 @@ ENV NODE_ENV=production \
     PORT=4000
 
 WORKDIR /app
-COPY --from=build /app/dist/angular-router-sample ./dist
+COPY --from=build /app/dist/millenium-falcon ./dist
 USER node
 
 EXPOSE 4000
