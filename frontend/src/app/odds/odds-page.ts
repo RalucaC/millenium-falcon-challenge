@@ -1,7 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Empire, MAX_BOUNTY_HUNTERS, MAX_COUNTDOWN, ValidationError, parseEmpire } from './empire.model';
-import { OddsResponse, OddsService, toErrorMessages } from './odds.service';
+import { ApiError, toApiError } from '../core/api-error';
+import { OddsResponse, OddsService } from './odds.service';
 
 type UploadStatus = 'idle' | 'reading' | 'valid' | 'invalid';
 type ApiStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -36,7 +37,7 @@ export class OddsPageComponent {
 
   protected readonly apiStatus = signal<ApiStatus>('idle');
   protected readonly response = signal<OddsResponse | null>(null);
-  protected readonly apiErrors = signal<string[]>([]);
+  protected readonly apiError = signal<ApiError | null>(null);
 
   protected readonly shownErrors = computed(() => this.errors().slice(0, MAX_ERRORS_SHOWN));
   protected readonly hiddenErrorCount = computed(() =>
@@ -185,7 +186,7 @@ export class OddsPageComponent {
         this.apiStatus.set('done');
       },
       error: (error: unknown) => {
-        this.apiErrors.set(toErrorMessages(error));
+        this.apiError.set(toApiError(error));
         this.apiStatus.set('error');
       },
     });
@@ -197,7 +198,7 @@ export class OddsPageComponent {
     this.request = null;
     this.apiStatus.set('idle');
     this.response.set(null);
-    this.apiErrors.set([]);
+    this.apiError.set(null);
   }
 
   private fail(fileName: string | null, errors: ValidationError[]): void {

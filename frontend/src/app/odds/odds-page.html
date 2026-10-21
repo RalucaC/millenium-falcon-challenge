@@ -79,14 +79,18 @@
             }
           }
           @case ('error') {
-            <div class="errors" role="alert">
-              <p>The odds could not be computed:</p>
-              <ul>
-                @for (message of apiErrors(); track $index) {
-                  <li>{{ message }}</li>
+            @if (apiError(); as apiError) {
+              <div class="errors" role="alert">
+                <p>The odds could not be computed. {{ apiError.message }}</p>
+                @if (apiError.serverMessages.length > 0) {
+                  <ul>
+                    @for (message of apiError.serverMessages; track $index) {
+                      <li>{{ message }}</li>
+                    }
+                  </ul>
                 }
-              </ul>
-            </div>
+              </div>
+            }
           }
         }
       }
