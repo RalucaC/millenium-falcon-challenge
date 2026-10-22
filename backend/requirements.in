@@ -1,7 +1,7 @@
 # Direct dependencies of the backend. requirements.txt is the lock file generated from this one:
 #   pip-compile --generate-hashes --strip-extras requirements.in
 # odds-core (../odds-core) is installed separately: pip's hash-checking mode accepts no local paths.
-# Local dev: pip install -r requirements.txt -e ../odds-core
+# Local dev, as two commands: pip install -r requirements.txt, then pip install -e ../odds-core
 Django>=5.2,<5.3
 djangorestframework>=3.16
 gunicorn>=22.0
