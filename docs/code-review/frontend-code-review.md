@@ -1,215 +1,184 @@
 # Frontend Code Review
 
-- **Scope:** `frontend/` (Angular 22 SSR app: `src/`, `server.ts`, build/test config, `Dockerfile`)
-- **Commit reviewed:** `54dd68d` (main), 2026-10-21; fixes tracked below
-- **Follow-up tasks:** [`docs/todo.md`](../todo.md)
+Review of the Angular frontend (`frontend/`) for correctness, potential bugs, production
+readiness and code quality, followed by the fixes. Started from commit `54dd68d` (2026-10-21).
+Follow-up work is tracked in [`docs/todo.md`](../todo.md).
 
-Status: ✅ fixed · 🟡 partial · ⬜ open · ➡️ moved
+## Summary
 
-## 1. Summary
+The app is a single page: the user uploads the Empire's `empire.json`, the browser validates it
+with the same rules as the backend, sends it to `POST /api/odds` and shows the odds of success.
+A Node (Express) server serves the prerendered page and forwards `/api/` to the Django backend,
+so the browser talks to a single origin.
 
-A single page (`OddsPageComponent`) reads `empire.json` in the browser, validates it with the
-backend rules (`parseEmpire`), POSTs it to `/odds` and shows the odds. An Express SSR server
-pre-renders the page and proxies `/odds` to Django.
+The domain logic was correct from the start (see [Already right](#8-already-right)). The review
+found **12 bugs** (one race condition, the rest edge cases and UX issues) and a set of
+production-readiness gaps (no security headers, health check, graceful shutdown, strict typing,
+linting or meaningful tests). **11 of the 12 bugs and most production gaps are fixed.** Still open:
+timeouts, which wait on measuring the backend (B5), and a few items better handled by the
+platform (rate limiting, an error reporting service) — see [Open items](#7-open-items).
 
-The domain code is good: typed, well commented, validation matches `odds_core/empire.py`, modern
-Angular (standalone components, signals, new control flow). The gaps are production readiness
-and tests.
+| Area | Before | After |
+|---|---|---|
+| Bugs | 12 found | 11 fixed, B5 open |
+| Tests | 1 scaffold test, failing | 90 unit tests + 7 end-to-end tests, all passing |
+| Type safety | default TypeScript | `strict`, `noUncheckedIndexedAccess`, `strictTemplates` |
+| Security | no headers | CSP with script hashes, `helmet` headers, exact API proxy path |
+| Operations | none | `/healthz`, Docker `HEALTHCHECK`, graceful shutdown, pinned image |
 
-| Area | Rating |
-|---|---|
-| Domain logic | Good |
-| Async / state handling | Good after B1 and the upload lock |
-| Tests | Poor: one stale scaffold test, no tests of the real code (deferred, §5) |
-| Production hardening | Needs work: timeouts, security headers, health check |
-| Readability | Good |
+Legend: ✅ fixed · ⬜ open · 🟡 partly done or accepted
 
-Other changes since the review: upload locked with a spinner while processing;
-`docker compose watch` support (`develop.watch` in `docker-compose.yml`).
+## How to verify
 
-**Decision (2026-10-21): keep the Node SSR server.** Every route is prerendered, so Node is not
-needed for rendering; it is kept because it gives one origin for the page and the API (proxy to
-Django) and holds the security headers, caching and health check in one place. A static build
-served by nginx or an ingress (still a single-page app) remains an option.
+```bash
+cd frontend
+npm run lint          # ESLint, including template accessibility rules
+npm run format:check  # Prettier
+npm run test:ci       # 90 unit tests (Vitest)
+npm run e2e           # 7 end-to-end tests (Playwright), starts the stack with Docker Compose
+```
 
-## 2. Potential bugs
+## 1. Bugs found
 
-| # | Severity | Status | Location | Issue |
+Severity: **High** = wrong result or broken flow a user can hit · **Medium** = real defect with
+limited impact · **Low** = edge case or minor UX issue.
+
+| # | Severity | Problem | Fix | |
 |---|---|---|---|---|
-| B1 | High | ✅ | `odds-page.ts` | Overlapping file reads: an older file could overwrite a newer one |
-| B2 | High | ➡️ | `app.spec.ts` | Stale scaffold test fails; deferred to the end with the other tests (§5) |
-| B3 | Medium | ✅ | `odds-page.ts` | A file dropped outside the drop zone made the browser leave the app |
-| B4 | Medium | ✅ | `core/api-error.ts` | Every non-400 failure read "Could not reach the server" |
-| B5 | High | ⬜ | `odds.service.ts`, `server.ts` | No client or proxy timeout; with the upload lock, a hang locks the page |
-| B6 | Medium | ✅ | `odds-page.ts` | No file size limit before reading and parsing |
-| B7 | Low | ✅ | `empire.model.ts` | `Number.isInteger` accepts values the backend rejects (`1e21`, unsafe integers) |
-| B8 | Low | ✅ | `core/api-error.ts` | Unexpected error bodies gave messages like `0: …` or `[object Object]` |
-| B9 | Low | ✅ | `odds-page.html` | `dragleave` on child elements makes the highlight flicker |
-| B10 | Low | ✅ | `index.html`, `public/` | `favicon.ico` referenced but missing |
-| B11 | Low | ✅ | `server.ts` | Proxy `pathFilter: '/odds'` was a prefix match (`/oddsX`, `/odds/...` also reached Django) |
-| B12 | Low | ✅ | `odds-page.html` | `role="alert"` inside an `aria-live` region: errors may be announced twice |
+| B1 | High | Race condition: a slow file read could finish after a newer one and overwrite it; the old request was never cancelled | Each load gets an id and stale results are dropped; `submit()` cancels the pending request; the upload is locked while processing | ✅ |
+| B2 | High | The only test was the Angular scaffold test, and it failed | Replaced, and the real code is now tested ([§5](#5-tests)) | ✅ |
+| B3 | Medium | A file dropped next to the drop zone made the browser open it and leave the app | `document`-level `dragover`/`drop` handlers block drops outside the zone | ✅ |
+| B4 | Medium | Every error except a well-formed 400 read "Could not reach the server" | Shared `core/api-error.ts`: a message per status code plus the backend's own messages ([details](#b4-b8-api-error-messages)) | ✅ |
+| B5 | High | No timeout in the browser or the proxy; with the upload lock, a hanging request locks the page | Open: depends on backend measurements ([details](#b5-timeouts)) | ⬜ |
+| B6 | Medium | Any file was read and parsed, however large, which can freeze the tab | Files over 2 MB are rejected before reading (a file at the backend limits is under 1 MB) | ✅ |
+| B7 | Low | `Number.isInteger` accepted integers too large to send safely (above 2^53, `1e21`) | `Number.isSafeInteger` check | ✅ |
+| B8 | Low | Unexpected error bodies produced messages like `0: …` or `[object Object]` | Only string messages of an `errors` object are shown | ✅ |
+| B9 | Low | The drop zone highlight flickered when the pointer crossed its child elements | `dragleave` ignored when moving onto a child | ✅ |
+| B10 | Low | `favicon.ico` was referenced but missing | Favicon added (PNG and ICO) | ✅ |
+| B11 | Low | The proxy matched any path starting with `/odds` (`/oddsX`, `/odds/...`) | API moved to `/api/` in Django and the frontend; the proxy forwards only `/api/` | ✅ |
+| B12 | Low | Errors sat inside two live regions, so screen readers could announce them twice | One polite live region | ✅ |
 
-### B1 ✅ Overlapping file reads
+### B4, B8: API error messages
 
-**Fix:** each `load()` takes an id (`loadId`) and drops its result if a newer load or an error
-happened during `await file.text()`; `submit()` cancels any pending request. The upload lock
-now also prevents a second load from the UI.
-
-### B3 ✅ Drop outside the drop zone
-
-**Fix:** `document`-level `dragover`/`drop` handlers block drops outside the zone ("not allowed"
-cursor, nothing happens).
-
-### B4 ✅ / B8 ✅ API error messages
-
-**Fix:** shared `src/app/core/api-error.ts`. `toApiError(error)` returns
-`{ status, message, serverMessages }`:
-
-- `message`: a default message per status code with the code, e.g. `The request was invalid.
-  (HTTP 400)`; 4xx/5xx fallbacks for other codes;
-- `serverMessages`: the backend's `{"errors": {...}}` messages (string values only), shown after
-  `message`, kept for 5xx too;
-- the original error is logged with `console.error`.
-
-What the backend and proxy send:
+`toApiError` returns `{ status, message, serverMessages }`: a default message for the status code
+with the code (e.g. "The request was invalid. (HTTP 400)"), followed by the backend's own
+messages, and logs the original error. The messages were designed from what the stack actually
+sends:
 
 | Source | Status | Body |
 |---|---|---|
-| Django: invalid data / invalid JSON | 400 | `{"errors": {...}}` |
-| Django: wrong method / content type | 405 / 415 | `{"errors": {"": "..."}}` |
+| Django: invalid data or invalid JSON | 400 | `{"errors": {"<field>": "<message>"}}` |
+| Django: wrong method or content type | 405, 415 | `{"errors": {"": "<message>"}}` |
 | Django: unexpected exception | 500 | `{"errors": {"": "internal error"}}` |
 | gunicorn: worker timeout (30 s) | 500 | HTML |
 | Proxy: Django down or connection reset | 504 | plain text |
 | No response | 0 | none |
 
-### B5 ⬜ Timeouts
+### B5: Timeouts
 
-- Verified: gunicorn's default 30 s timeout (not configured in `backend/Dockerfile`) kills a
-  slow request and answers an HTML 500, so a slow computation does not hang the UI forever.
-- It still hangs if requests queue up (2 workers), if the backend never answers (no proxy
-  timeout), or if a deployment raises the gunicorn timeout.
-- The algorithm may need more than 30 s, so the timeouts depend on measurements:
-  [measure, then maybe use a background job](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed).
-  Each outer timeout must be longer than the inner one (gunicorn < proxy `proxyTimeout` <
-  browser).
-- Related: [Cancel button while loading](../todo.md#cancel-button-while-loading).
+- Reproduced: gunicorn's default 30 s timeout (not configured in `backend/Dockerfile`) kills a
+  slow request and answers an HTML 500, so a slow computation does not hang the page forever.
+- The page can still hang when requests queue behind the 2 workers, when the backend accepts
+  the connection but never answers (the proxy has no timeout), or if a deployment raises the
+  gunicorn timeout.
+- The algorithm may need more than 30 s on large inputs, so the limits must come from
+  measurements: [measure, then maybe move to a background job](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed).
+  Each outer timeout must be longer than the inner one: gunicorn < proxy < browser.
 
-### B6 ✅ File size limit
+## 2. Production readiness
 
-**Fix:** `load()` rejects files over `MAX_FILE_SIZE_MB` (2 MB, `empire.model.ts`) before reading
-them: "must be at most 2 MB (this file is 300.0 MB)". A file at the backend limits is under
-1 MB. The drop zone hint shows the limit.
-
-### B10 ✅ Favicon
-
-**Fix:** stormtrooper helmet: `public/favicon.png` (256 px, cropped to the helmet, transparent background) plus a
-`favicon.ico` (16/32/48 px) generated from it, both linked in `index.html`. Favicons are not
-hashed, so `maxAge: '1y'` (§4) keeps an old icon cached after a change.
-
-### B11 ✅ API under `/api/`
-
-**Fix:** the API moved to `POST /api/odds` in Django (`mysite/urls.py`: `path("api/", ...)`), the
-service, the dev proxy (`proxy.conf.json`) and the SSR proxy (`pathFilter: '/api/'`), so the
-path is the same everywhere. Only `/api/...` reaches Django (`/odds`, `/apiX` → Angular 404).
-Still open (backend): `DEBUG = True`, so unknown `/api/...` paths show Django's debug 404 page.
-
-### B12 ✅ Double announcements
-
-**Fix:** removed `role="alert"` from the two error blocks; the `aria-live="polite"` status section
-announces errors once, like the other status changes.
-
-### B7 ✅ / B9 ✅ Small fixes
-
-- **B7:** integers above `Number.MAX_SAFE_INTEGER` are rejected ("must be at most
-  9007199254740991"); a comment explains why `6.0` passes (sent as `6`).
-- **B9:** `onDragLeave` ignores moves onto a child of the drop zone (`relatedTarget` inside it).
-
-## 3. Correct as is
-
-- Validation parity with `odds_core/empire.py` (fields, limits, messages, field paths).
-- Only `countdown` and `{planet, day}` are sent; extra keys are dropped.
-- Odds bands: `0` = unreachable, `100` = safe, anything else = risky; exact for `100 * 0.9^k`.
-- Tiny odds (`0.004498`, `5e-324`) show as `< 0.01%`, never `0%`.
-- Re-selecting the same file works; requests are cancelled on destroy.
-- SSR safe: browser APIs only in event handlers.
-
-## 4. Production principles
-
-| Area | Status | Finding |
-|---|---|---|
-| Build | ✅ | Scaffold names (`angular-router-sample`) renamed to `millenium-falcon` everywhere except `app.spec.ts` (§5) |
-| Build | ✅ | `strict`, `noUncheckedIndexedAccess`, `strictTemplates`, `typeCheckHostBindings` enabled; 6 unchecked-index errors fixed without `!` |
-| Build | ✅ | ESLint (`angular-eslint` 22, incl. template accessibility rules); scripts `lint`, `test:ci`, `format`, `format:check` |
-| Build | ✅ | Production host `millenium-falcon.getwebstack.com` in `angular.json` `allowedHosts`; `NG_ALLOWED_HOSTS=localhost` adds local runs (the lists are joined). API on the same domain under `/api/`. Django side: [production settings](../todo.md#production-settings-for-django) |
-| Build | ⬜ | Limits copied from `odds_core`; a contract test would prevent drift |
-| SSR server | ✅ | Security headers with `helmet`; CSP with the inline scripts' `sha256` hashes, read from the built pages at startup (Angular `autoCsp` does not work with SSR); built server only, not under `ng serve`. No `X-Powered-By` |
-| SSR server | ⬜ | No proxy timeout (B5) |
-| SSR server | ✅ | Proxy errors logged (a plugin: `on.error` would disable the default 504 answer) |
-| SSR server | ✅ | `xfwd`: Django gets `X-Forwarded-For/-Host/-Proto/-Port` (it must trust only the last hop) |
-| SSR server | ⬜ | No rate limiting or body size limit at the edge |
-| SSR server | ✅ | Hashed files cached 1 year (`immutable`), other files `no-cache` |
-| SSR server | ✅ | `GET /healthz` → `{"status":"ok"}` |
-| SSR server | ✅ | `SIGTERM`/`SIGINT`: stop accepting connections, finish running requests, exit (8 s cap) |
-| Dependencies | ✅ | `npm audit fix`: `http-proxy-middleware` 3.0.5 → 3.0.7 (its advisories fixed) |
-| Dependencies | 🟡 | Accepted: `braces` (via `micromatch`) has no patched version; only reached for glob `pathFilter`s, and ours is the plain string `/api/` |
-| Dependencies | ⬜ | Dev only: `@angular/build` 22.2.3 pins `vite` 8.3.0 (`launch-editor`, Windows); update with the next Angular patch, or force `vite` 8.3.4 with npm `overrides` |
-| Docker | ✅ | `HEALTHCHECK` calling `/healthz` with Node (no curl in the slim image) |
-| Docker | ✅ | No `init` needed: `node` runs as PID 1 and handles `SIGTERM` itself (`docker stop` ≈ 0.3 s) |
-| Docker | ✅ | Base image pinned to `node:22.23.4-slim` (`NODE_IMAGE` build arg, both stages) |
-| Docker | ✅ | `.dockerignore` adds `.git`, `.gws`, `coverage`, `*.md` |
-| Observability | 🟡 | API errors logged to the console (B4); no error reporting service (Sentry or similar) |
-| UX | ⬜ | No retry after an API error |
-| UX | ✅ | `<meta name="description">` added |
-| UX | ✅ | Loading spinner while processing (upload lock) |
-
-## 5. Tests (deferred to the end)
-
-Today only the scaffold `app.spec.ts` (fails) and `odds-page.spec.ts` (upload lock, 4 tests).
-To add:
-
-1. `parseEmpire`: every validation rule; ideally shared fixtures with `odds_core`.
-2. `toApiError`: each status, server messages, other body shapes, status 0, non-HTTP errors.
-3. `OddsPageComponent`: each odds band, invalid file, "and N more", multi-file drop, stray drops.
-4. Odds display: `0`, `100`, `81`, `0.004498`, `5e-324`.
-5. End-to-end smoke test (Playwright) against `fixtures/examples/*`.
-
-## 6. Readability
-
-Strengths: small single-purpose files, clear names, typed state unions, comments that explain
-why, CSS design tokens.
-
-Suggestions:
-
-1. Replace `status` + `apiStatus` and their related signals with one discriminated union, so
-   invalid combinations cannot exist.
-2. Move read → parse → submit into a service or an RxJS `switchMap` pipeline.
-3. Split `empire.model.ts` into types and validation; use `Object.hasOwn` instead of `in`.
-4. ✅ Prettier run on the whole project (`src/`, `angular.json`, `tsconfig.*.json`).
-5. ✅ Leftovers removed: empty `app.css`, `imports: []`, debug `console.log`s, unused
-   `favicon.webp`.
-6. State rules in comments instead of `plan F3` / `plan B5` references.
-7. Inject the API base URL (`API_BASE_URL` token) instead of hard-coding `/api/odds`.
-
-## 7. Action list
-
-| Priority | Status | Action | Items |
+| Area | Finding | Change | |
 |---|---|---|---|
-| P0 | ✅ | Stale reads, request cancellation, upload lock | B1 |
-| P0 | ⬜ | Timeouts, after [measuring the backend](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed) | B5 |
-| P1 | ✅ | Error messages and logging | B4, B8 |
-| P1 | ✅ | Rename, favicon | §4, B10 |
-| P1 | ✅ | Exact proxy path | B11 |
-| P1 | ✅ | Security headers (`helmet`), no `X-Powered-By` | §4 SSR |
-| P1 | ✅ | `xfwd` (client IP to Django) | §4 SSR |
-| P1 | ✅ | Log proxy errors | §4 SSR |
-| P1 | ✅ | Long cache only for hashed files | §4 SSR |
-| P1 | ✅ | `/healthz` endpoint and `SIGTERM` handling | §4 SSR |
-| P1 | ✅ | `npm audit fix` (`braces` accepted, `vite` waits for Angular) | §4 Dependencies |
-| P1 | ✅ | Docker: `HEALTHCHECK`, `init`, pinned base image, `.dockerignore` | §4 Docker |
-| P1 | ✅ | `strict` + `strictTemplates`, ESLint, `lint` / `test:ci` scripts | §4 Build |
-| P1 | ✅ | Real domain in `allowedHosts` (`millenium-falcon.getwebstack.com`) | §4 Build |
-| P2 | ✅ | Stray drops, file size limit, drag flicker | B3, B6, B9 |
-| P2 | ⬜ | [Cancel button](../todo.md#cancel-button-while-loading), retry button | B5, §4 |
-| P2 | ⬜ | Single state union, extract orchestration | §6 |
-| P3 | ✅ | Live-region cleanup, `Number.isSafeInteger`, Prettier, leftovers, meta description | B7, B12, §4, §6 |
-| Last | ⬜ | Tests | B2, §5 |
+| Security | No security headers; `X-Powered-By` sent | `helmet` headers. The Content Security Policy allows the page's inline scripts by `sha256` hash, computed from the built pages at startup (Angular's `autoCsp` does not work with SSR). Checked in Chrome: no violations | ✅ |
+| Security | Production host not allowed (SSR host check) | `millenium-falcon.getwebstack.com` in `angular.json`; `NG_ALLOWED_HOSTS=localhost` for local runs | ✅ |
+| Proxy | Client IP lost | `xfwd`: Django receives `X-Forwarded-*` headers | ✅ |
+| Proxy | Proxy errors not logged | Logged through a plugin (setting `on.error` would disable the default 504 answer) | ✅ |
+| Proxy | No timeout | See B5 | ⬜ |
+| Proxy | No rate limiting or body size limit | Better placed at the gateway or load balancer | ⬜ |
+| Caching | All static files cached for a year, even non-hashed ones | Hashed files cached for a year (`immutable`), the rest revalidated (`no-cache`) | ✅ |
+| Operations | No health check | `GET /healthz`, used by the Docker `HEALTHCHECK` | ✅ |
+| Operations | `docker stop` waited for the kill timeout | `SIGTERM`/`SIGINT` handled: running requests finish, then exit (stop takes ~0.3 s) | ✅ |
+| Docker | Base image not pinned | `node:22.23.4-slim`, one build argument for both stages | ✅ |
+| Docker | Build context included `.git` and other files | `.dockerignore` extended | ✅ |
+| Dependencies | `npm audit`: 3 high in production dependencies | `http-proxy-middleware` updated to 3.0.7. `braces` has no patched version and is accepted: it is only reached for glob paths, and the proxy uses a plain string | 🟡 |
+| Dependencies | Dev only: `vite` 8.3.0, pinned by `@angular/build` 22.2.3 | Wait for the next Angular patch, or force `vite` 8.3.4 with npm `overrides` | ⬜ |
+| Observability | API failures not logged | Logged to the console with the full error | ✅ |
+| Observability | No error reporting service | Sentry or similar | ⬜ |
+
+## 3. Code quality and tooling
+
+| Finding | Change | |
+|---|---|---|
+| Strict typing off | `strict`, `noUncheckedIndexedAccess`, `strictTemplates`, `typeCheckHostBindings`; the 6 resulting errors fixed without `!` assertions | ✅ |
+| No linter | ESLint (`angular-eslint`), including template accessibility rules | ✅ |
+| No CI scripts | `lint`, `test:ci`, `format`, `format:check`, `e2e` | ✅ |
+| Inconsistent formatting | Prettier applied to the whole project | ✅ |
+| Scaffold leftovers (`angular-router-sample` name, unused code, empty files, debug logs) | Renamed to `millenium-falcon`, leftovers removed | ✅ |
+| Error handling inside the feature service | Moved to a reusable `core/api-error.ts` | ✅ |
+| Two status signals (`status`, `apiStatus`) allow invalid combinations | One discriminated union for the page state | ⬜ |
+| The component reads, parses and submits itself | Move the flow into a service or an RxJS `switchMap` pipeline | ⬜ |
+| `empire.model.ts` mixes types and validation; uses `in` for key checks | Split the file; use `Object.hasOwn` | ⬜ |
+| Comments refer to the plan (`plan F3`, `plan B5`) | State the rule itself | ⬜ |
+| API URL hard-coded in the service | Inject it (`API_BASE_URL` token) | ⬜ |
+
+## 4. User experience added
+
+- The upload is locked with a spinner while a file is processed, so a second upload cannot
+  start; the drop zone shows the file size limit.
+- A page description (`<meta name="description">`) and a favicon.
+
+## 5. Tests
+
+**Unit tests (90, Vitest):**
+
+| File | Tests | Covers |
+|---|---|---|
+| `odds/empire.model.spec.ts` | 35 | every validation rule and limit, safe integers, all errors reported together |
+| `core/api-error.spec.ts` | 29 | message per status code, fallbacks, server messages, unexpected bodies, logging |
+| `odds/odds-page.spec.ts` | 23 | upload lock, odds display, validation errors, size and extension checks, drag and drop, API errors, cancel on destroy |
+| `app.spec.ts` | 2 | the app starts; `/` shows the odds page |
+| `odds/odds.service.spec.ts` | 1 | `POST /api/odds` with the Empire data |
+
+The tests were checked by breaking the code on purpose (safe-integer check, stray-drop handler,
+4xx message, size limit): each change made at least one test fail.
+
+**End-to-end tests (7, Playwright)** run against the real stack (Node server, proxy and Django,
+started with Docker Compose):
+
+- the four challenge examples (`fixtures/examples`) give their expected odds: 0, 81, 90, 100%,
+  with no console errors or CSP violations;
+- an invalid file lists its errors without calling the API;
+- the proxy forwards requests and Django's validation errors;
+- the security headers and `/healthz` are served.
+
+## 6. Decisions
+
+- **Keep the Node server.** Every route is prerendered, so Node does not render pages per
+  request. It is kept because it serves the page and the API from one origin and holds the
+  security headers, caching and health check in one place. A static build behind nginx or an
+  ingress stays an option and would still be a single-page app.
+- **Validation differs from the backend in two documented cases.** JavaScript reads `6.0` as `6`
+  (the API only ever receives `6`), and integers above 2^53 are rejected because they cannot be
+  sent without losing precision.
+- **No shared validation cases with `odds_core`.** The frontend rules are tested on their own;
+  the limits copied from `odds_core` are not checked against the backend automatically.
+
+## 7. Open items
+
+| Item | Where |
+|---|---|
+| Timeouts in the browser and the proxy (B5) | after [measuring the backend](../todo.md#measure-the-odds-computation-on-large-data-then-move-it-to-a-background-job-if-needed) |
+| Cancel button while loading | [todo](../todo.md#cancel-button-while-loading) |
+| Retry button after an API error | frontend |
+| Django production settings (`DEBUG`, `ALLOWED_HOSTS`, `SECRET_KEY`) | [todo](../todo.md#production-settings-for-django) |
+| Rate limiting, error reporting service, `vite` update | §2 |
+| Refactoring suggestions | §3 |
+
+## 8. Already right
+
+- Validation matches `odds_core/empire.py`: same fields, limits, messages and field paths.
+- Only `countdown` and `{planet, day}` are sent; unknown keys are dropped.
+- Odds bands are exact for `100 * 0.9^k`: `0` = unreachable, `100` = safe, anything else = risky.
+- Tiny odds (`0.004498`, `5e-324`) show as `< 0.01%`, never as `0%`.
+- Choosing the same file again works, and requests are cancelled when the page is closed.
+- SSR safe: browser-only APIs are used only in event handlers.
