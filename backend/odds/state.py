@@ -30,6 +30,17 @@ def get_universe() -> Universe:
     return _universe
 
 
+def check_health(db_path: Path | None = None) -> None:
+    """Raises `RuntimeError` or `sqlite3.Error` if this process cannot serve requests:
+    the universe is not loaded, or the app database cannot be opened and read."""
+    get_universe()
+    connection = connect_read(Path(db_path or settings.APP_DB_PATH))
+    try:
+        connection.execute("SELECT 1 FROM META").fetchone()
+    finally:
+        connection.close()
+
+
 def load_universe(config_path: Path | None = None, db_path: Path | None = None) -> Universe:
     """Reads the startup constants from the app database, without writing (plan B2).
 
