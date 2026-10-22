@@ -18,7 +18,7 @@ def load_config(path: str | Path) -> Config:
         raise InvalidInput({"": "file not found"}) from None
     except OSError as error:
         raise InvalidInput({"": f"cannot read file: {error.strerror}"}) from None
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):  # RecursionError: deeply nested JSON
         raise InvalidInput({"": "invalid JSON"}) from None
     if not isinstance(data, dict):
         raise InvalidInput({"": "must be a JSON object"})

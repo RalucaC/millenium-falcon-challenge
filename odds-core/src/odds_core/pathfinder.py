@@ -40,9 +40,9 @@ def get_encounters(
 ) -> int | None:
     """The minimal number of encounters `k` on any way to reach the arrival within the countdown.
 
-    `paths` are the stored simple paths, cheapest first (they may be streamed: reading stops
-    as soon as a path with 0 encounters is found). `load_neighbours` is called only if phase 2
-    runs. Returns `None` when the arrival cannot be reached in time.
+    `paths` are the stored simple paths and must come cheapest first (by `base_days`). They may
+    be streamed: reading stops at the first path slower than the countdown or with 0 encounters.
+    `load_neighbours` is called only if phase 2 runs. Returns `None` when the arrival cannot be reached in time.
     """
     countdown = empire.countdown
     hunters = {(hunter.planet, hunter.day) for hunter in empire.bounty_hunters if hunter.day <= countdown}
@@ -54,7 +54,7 @@ def get_encounters(
     k1 = None
     for path in paths:
         if path.base_days > countdown:
-            continue
+            break  # cheapest first: every following path is too slow as well
         # The base schedule is a real plan that fits the countdown: its count is an upper bound.
         base_count = sum((planet_day.planet, planet_day.day) in hunters for planet_day in path.days)
         k1 = base_count if k1 is None else min(k1, base_count)

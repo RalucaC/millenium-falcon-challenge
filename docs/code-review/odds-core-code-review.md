@@ -11,7 +11,7 @@ Small (≈800 lines), well-typed, well-documented library with a clear split: in
 formatting (`odds`). **Results are correct:** the CLI returns 0 / 81 / 90 / 100 on the four
 challenge examples. Validation is thorough and reports every problem at once.
 
-**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before).
+**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3.
 
 The main gaps: **no tests**, one **exponential blowup** in `cheapest_paths`, and the library has
 none of the lint / typing / pinning the backend now has.
@@ -29,18 +29,18 @@ planet multiplies that by ~10. The backend runs this at build time (`init_odds`)
 with no distance, and prune when `day + dist[planet] > worst kept day` (`>`, so a path tying the
 worst kept day can still win the tie-break).
 
-### C2. Deeply nested JSON crashes the CLI with a traceback (low)
+### C2. Deeply nested JSON crashes the CLI with a traceback (low) — fixed
 
 `config.py:16`, `empire.py:16`. `json.loads` raises `RecursionError`, which is not caught, so
 `give-me-the-odds` prints a traceback instead of `invalid JSON` with exit code 1.
 *Verified* with `'[' * 100000`. **Fix:** add `RecursionError` to the caught exceptions (same as
 backend B3).
 
-### C3. Phase 1 keeps reading paths after the countdown (low)
+### C3. Phase 1 keeps reading paths after the countdown (low) — fixed
 
 `pathfinder.py:56`. Paths come sorted by `base_days`, so `continue` should be `break`: once one
-path is too slow, all following ones are. When paths are streamed from the database this reads
-every remaining row for nothing.
+path is too slow, all following ones are. Only the CLI loses time here (it loops over all
+stored paths in memory); the backend already filters `BASE_DAYS <= countdown` in SQL.
 
 ## 2. Code quality
 
