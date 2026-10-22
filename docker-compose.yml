@@ -30,7 +30,9 @@ services:
       API_URL: http://backend:8000
       NG_ALLOWED_HOSTS: localhost
     depends_on:
-      - backend
+      # Wait for the backend's HEALTHCHECK (GET /api/healthz), not just for its container to start.
+      backend:
+        condition: service_healthy
     develop:
       watch:
         - action: rebuild
