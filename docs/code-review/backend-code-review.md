@@ -4,7 +4,7 @@ Review of the Django backend (`backend/`) for correctness, production readiness 
 quality / readability. Reviewed at commit `4546b73` (2026-10-22). No fixes applied yet: every item
 below is open unless marked otherwise.
 
-**Fixed since the review:** P2 (Django 5.2 LTS); B2, B3, B4 (every error is JSON); P5 (health check); P6, P10 (pinned, hash-checked dependencies and base image). Follow-up work is tracked in [`docs/todo.md`](../todo.md).
+**Fixed since the review:** P1 (production settings); P2 (Django 5.2 LTS); B2, B3, B4 (every error is JSON); P5 (health check); P6, P10 (pinned, hash-checked dependencies and base image); P13 (one Dockerfile content). Follow-up work is tracked in [`docs/todo.md`](../todo.md).
 
 **Scope.** `backend/` in full (settings, URLs, WSGI/ASGI, the `odds` app, the Dockerfile,
 `requirements.txt`). The algorithm in `odds-core` is reviewed in
@@ -39,7 +39,7 @@ edges:
 | Correctness of results | ✅ 4/4 challenge examples correct through the HTTP API |
 | Bugs | 9 found: 2 medium, 7 low (all in edge or error paths) |
 | Tests | ❌ none (backend and `odds-core`) |
-| Production settings | ❌ `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS` (already in `todo.md`); ✅ Django 5.2 LTS |
+| Production settings | ✅ env-based `DEBUG` / `ALLOWED_HOSTS` / `SECRET_KEY`, Django 5.2 LTS |
 | Operations | 🟡 non-root image, prebuilt DB; no health check, fixed gunicorn config, unpinned deps |
 | Code quality | 🟡 small, readable, well commented; some dead data, a `Path` name clash, no linter/type checker |
 
@@ -95,7 +95,7 @@ documented target. Hashing a small `universe.db` at startup costs very little.
 
 | # | Priority | Problem | Suggested fix | |
 |---|---|---|---|---|
-| P1 | High | `DEBUG = True`, hard-coded `SECRET_KEY`, `ALLOWED_HOSTS = ["*"]` (`check --deploy` W009, W018). **Also: `ALLOWED_HOSTS` is never enforced**, whatever its value: only `CommonMiddleware`, `CsrfViewMiddleware` or `SecurityMiddleware` call `request.get_host()`, and there is no middleware (verified: `Host: evil.example` is answered with `DEBUG = False` and `ALLOWED_HOSTS = ["localhost"]`) | Read them from the environment; production values are already listed in `todo.md` ("Production settings for Django"). Fail at startup if `SECRET_KEY` is missing when `DEBUG` is off. Add `CommonMiddleware` (or `SecurityMiddleware`, P11) so the host check runs. Keep `127.0.0.1` in `ALLOWED_HOSTS`: the Docker `HEALTHCHECK` (P5) calls the server with that host | ⬜ tracked in `todo.md` |
+| P1 | High | `DEBUG = True`, hard-coded `SECRET_KEY`, `ALLOWED_HOSTS = ["*"]` (`check --deploy` W009, W018). **Also: `ALLOWED_HOSTS` is never enforced**, whatever its value: only `CommonMiddleware`, `CsrfViewMiddleware` or `SecurityMiddleware` call `request.get_host()`, and there is no middleware (verified: `Host: evil.example` is answered with `DEBUG = False` and `ALLOWED_HOSTS = ["localhost"]`) | **Done:** `DJANGO_DEBUG` (default **off**), `DJANGO_ALLOWED_HOSTS` (default `localhost,127.0.0.1,backend`; GWS sets `.getwebstack.dev` in `gws.json`) and `DJANGO_SECRET_KEY` (random per process when unset: nothing signs data today). `CommonMiddleware` now enforces `ALLOWED_HOSTS`: a foreign `Host` gets the JSON 400. `check --deploy` is clean; W003/W004/W008 are silenced with the reason in `settings.py` (no cookie auth; TLS ends at the edge). Left: the production value of `DJANGO_ALLOWED_HOSTS` and the k8s probe `Host` header, in `todo.md` | ✅ |
 | P2 | High | **Django 4.2 is end of life** (LTS support ended April 2026), and `requirements.txt` pins `Django>=4.2,<5.0`, so it can never get security fixes | **Done:** `Django>=5.2,<5.3` and `djangorestframework>=3.16` (the first DRF release that supports 5.2) in `requirements.txt`. Verified on Django 5.2.18: `manage.py check` with deprecation warnings as errors, `init_odds`, the 4 examples and the error responses through gunicorn, and the Docker image build (DRF 3.18.3) | ✅ |
 | P3 | High | No tests. The backend and `odds-core` have none, even though plan B6/L4 specifies them and the frontend has 90 unit + 7 e2e tests | See [§4 Tests](#4-tests) | ⬜ |
 | P4 | High | Long requests: computation runs inside the request on 2 sync workers with gunicorn's default 30 s timeout. Two slow requests block the whole service, and a timed-out worker returns a non-JSON error | Already planned in `todo.md` (measure, then set `--timeout` or move to a background job). Meanwhile make `--workers` / `--timeout` configurable via env | ⬜ tracked in `todo.md` |
@@ -105,9 +105,9 @@ documented target. Hashing a small `universe.db` at startup costs very little.
 | P8 | Medium | Logging: only the `odds` logger is configured, at a fixed `INFO`. With `DEBUG = False`, Django's default config sends `django.request` errors only to `mail_admins` (and `ADMINS` is empty), so errors outside DRF views are lost. gunicorn access logs are off | Configure `django` / `django.request` to the console, read the level from env, and add `--access-logfile -`. Consider JSON logs for the platform | ⬜ |
 | P9 | Low | The image `chown`s the whole app dir (code and `db.sqlite3`) to the runtime user, although runtime only reads | Keep files owned by root (world-readable); the app user needs no write access. Then even a bug cannot modify the DB | ⬜ |
 | P10 | Low | The image installs `odds-core` in editable mode (`-e ../odds-core`) | **Done with P6:** a local path cannot be hash-checked, so `odds-core` left `requirements.txt`. The images install it with `pip install --no-deps /app/odds-core` (regular install); local dev runs `pip install -r requirements.txt`, then `pip install -e ../odds-core` as a separate command (in one command pip would demand a hash for it too); see `backend/README.md` | ✅ |
-| P11 | Low | No `MIDDLEWARE` at all (`check --deploy` W001–W003), so no `X-Content-Type-Options: nosniff` and similar headers on API responses. CSRF is not needed: no cookies or sessions | Add `SecurityMiddleware` (cheap); state in a comment that CSRF is intentionally off (stateless JSON API, no auth) | ⬜ |
+| P11 | Low | No `MIDDLEWARE` at all (`check --deploy` W001–W003), so no `X-Content-Type-Options: nosniff` and similar headers on API responses. CSRF is not needed: no cookies or sessions | **Done with P1:** `SecurityMiddleware`, `CommonMiddleware` and `XFrameOptionsMiddleware`, so every response has `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `X-Frame-Options: DENY`; CSRF intentionally off, with the reason in a comment | ✅ |
 | P12 | Low | No rate limiting or concurrency cap on a CPU-bound endpoint | Better at the platform / ingress level; DRF `AnonRateThrottle` needs a shared cache to work across workers | 🟡 platform |
-| P13 | Low | `.gws/services/backend/Dockerfile` duplicates `backend/Dockerfile` with small differences (uid 1000), so the two will drift. Already happened once: P6 removed `-e ../odds-core` from `requirements.txt`, and both GWS images had to get the separate `odds-core` install by hand (done) | Build one Dockerfile with a `UID` build arg, or have the GWS service use `backend/Dockerfile` | ⬜ |
+| P13 | Low | `.gws/services/backend/Dockerfile` duplicates `backend/Dockerfile` with small differences (uid 1000), so the two will drift. Already happened once: P6 removed `-e ../odds-core` from `requirements.txt`, and both GWS images had to get the separate `odds-core` install by hand (done) | **Done:** the uid is now `ARG APP_UID=1000` in `backend/Dockerfile` (GWS runs the pod as uid 1000; harmless under Compose), so `.gws/services/backend/Dockerfile` is a byte-identical copy, checked with `cmp backend/Dockerfile .gws/services/backend/Dockerfile`. The copy stays until GWS is removed. `Dockerfile.dev` (runserver, file sync) has another job and stays separate; its base image is now pinned the same way | ✅ |
 
 ### Request size and cost limits (verified)
 
@@ -172,7 +172,7 @@ Add them to CI with the linters from Q7.
 
 ## 5. Suggested order
 
-1. ~~**P2** (Django 5.2 LTS)~~ ✅ and **P1** (env-based settings): small changes that matter for security.
+1. ~~**P2** (Django 5.2 LTS)~~ ✅ and ~~**P1** (env-based settings)~~ ✅: small changes that matter for security.
 2. **Tests, step 1** (API contract). This locks in the current correct behaviour before the
    other changes.
 3. ~~**B2, B3, B4**~~ ✅, **B5**: one pass over `common/errors.py` and `urls.py` to make every error JSON, each

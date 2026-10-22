@@ -1,12 +1,56 @@
 import os
+import secrets
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = "hello-world-fixture-secret-key"
-DEBUG = True
-ALLOWED_HOSTS = ["*"]
+
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name, "").strip().lower()
+    if not value:
+        return default
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ImproperlyConfigured(f"{name} must be a boolean (1/0, true/false), got {value!r}")
+
+
+def _env_list(name: str, default: str) -> list[str]:
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
+
+# Off unless asked for: the debug pages list the URL patterns and settings.
+DEBUG = _env_bool("DJANGO_DEBUG", False)
+
+# Nothing signs data that must survive a restart or be shared between workers (no sessions, CSRF
+# tokens, auth or messages), so without DJANGO_SECRET_KEY each process uses a random key.
+# Set DJANGO_SECRET_KEY (from a secret store) as soon as something signs data.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
+
+# The SSR proxy forwards the browser's Host header unchanged, so this lists the public host names.
+# Defaults: local runs, Docker Compose (Host "localhost:4000"; the port is ignored), the container
+# HEALTHCHECK (127.0.0.1) and calls between containers (backend). A leading dot allows subdomains.
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
+
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "odds"]
+
+# CommonMiddleware is what enforces ALLOWED_HOSTS (it calls request.get_host()); a disallowed host
+# gets the JSON 400 (handler400). SecurityMiddleware and XFrameOptionsMiddleware add the
+# nosniff, Referrer-Policy, Cross-Origin-Opener-Policy and X-Frame-Options headers.
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+# `check --deploy` warnings that do not apply to this API:
+# - W003 (no CsrfViewMiddleware): CSRF needs cookie-based auth, and the API has no cookies or auth.
+# - W004 (HSTS), W008 (SSL redirect): TLS ends at the edge and the SSR proxy calls the backend over
+#   plain HTTP inside the network; HSTS belongs on the responses the browser gets (frontend / ingress).
+SILENCED_SYSTEM_CHECKS = ["security.W003", "security.W004", "security.W008"]
+
 ROOT_URLCONF = "mysite.urls"
 DATABASES = {}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

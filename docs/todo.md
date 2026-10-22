@@ -77,15 +77,13 @@ frontend and proxy timeouts (B5) cannot be chosen until the real computation tim
 
 ### Production settings for Django
 
-**Problem:** `backend/mysite/settings.py` runs with `DEBUG = True` (unknown `/api/...` paths show
-Django's debug page, which lists the URL patterns), `ALLOWED_HOSTS = ["*"]` and a hard-coded
-`SECRET_KEY`.
+Done in `backend/mysite/settings.py` (review item P1): `DEBUG`, `ALLOWED_HOSTS` and `SECRET_KEY` come
+from environment variables, `DEBUG` is off by default, and `CommonMiddleware` now enforces
+`ALLOWED_HOSTS` (see `backend/README.md`, "Configuration"). Left to do:
 
-**Wanted:** read them from environment variables, with production values:
-
-- `DEBUG = False`;
-- `ALLOWED_HOSTS = ["millenium-falcon.getwebstack.com"]` (the SSR proxy forwards the browser's
-  `Host` header unchanged), plus `localhost` / `backend` for local runs and Docker Compose;
-- `SECRET_KEY` from a secret, not the repository;
+- set `DJANGO_ALLOWED_HOSTS=millenium-falcon.getwebstack.com,127.0.0.1` in the production
+  deployment (there is no production manifest in the repository yet). Kubernetes `httpGet` probes
+  send the pod IP as `Host`: give them a `Host: 127.0.0.1` header (or allow the pod IP), or they get 400;
+- set `DJANGO_SECRET_KEY` from a secret as soon as something signs data (sessions, auth);
 - if the client IP is needed (logs, rate limiting), read it from `X-Forwarded-For` (set by the SSR
   proxy), trusting only the last hop.

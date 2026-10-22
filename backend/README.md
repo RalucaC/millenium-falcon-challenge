@@ -19,6 +19,19 @@ python3.12 -m venv ../.venv
 
 With Docker instead: `docker compose up --build backend` from the repository root.
 
+## Configuration
+
+Environment variables (all optional):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DJANGO_DEBUG` | off | `1` / `true` shows Django's debug pages. Never in production: they list the URL patterns and settings |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated host names the server answers; any other `Host` gets a JSON 400. The SSR proxy forwards the browser's `Host`, so in production this is the public domain, e.g. `millenium-falcon.getwebstack.com,127.0.0.1` (keep `127.0.0.1` for the container `HEALTHCHECK`). A leading dot allows subdomains (`.getwebstack.dev`) |
+| `DJANGO_SECRET_KEY` | random per process | Nothing signs data today (no sessions, CSRF or auth), so a random key is enough. Set it from a secret store as soon as something does |
+| `MILLENNIUM_FALCON_CONFIG` | `input/millennium-falcon.json` | Server config; its `routes_db` is resolved relative to it |
+| `ODDS_MAX_PATHS` | `10000` | Soft cap on the stored paths |
+| `ODDS_SKIP_INIT` | unset (`1` in the image) | `1`: do not rebuild `db.sqlite3` at startup, only read it |
+
 ## Dependencies
 
 - `requirements.in`: the direct dependencies, with version ranges. **Edit this file.**
