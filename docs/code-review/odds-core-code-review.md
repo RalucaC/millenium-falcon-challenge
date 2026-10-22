@@ -11,7 +11,7 @@ Small (≈800 lines), well-typed, well-documented library with a clear split: in
 formatting (`odds`). **Results are correct:** the CLI returns 0 / 81 / 90 / 100 on the four
 challenge examples. Validation is thorough and reports every problem at once.
 
-**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3.
+**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3; Q1 (70 tests in `odds-core/tests/`, run with `pytest` in `odds-core/`).
 
 The main gaps: **no tests**, one **exponential blowup** in `cheapest_paths`, and the library has
 none of the lint / typing / pinning the backend now has.
@@ -44,7 +44,7 @@ stored paths in memory); the backend already filters `BASE_DAYS <= countdown` in
 
 ## 2. Code quality
 
-- **Q1. No tests.** `odds-core/tests/` is empty. Priorities: the four examples and
+- **Q1. No tests.** *(fixed)* `odds-core/tests/` is empty. Priorities: the four examples and
   `triangle_loop` fixture end to end; `compute_odds` rounding/underflow; validation messages;
   `cheapest_paths` truncation and tie order; `_best_on_path` vs `_best_on_graph` agreement on
   random small graphs (property test).

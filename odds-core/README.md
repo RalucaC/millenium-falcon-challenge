@@ -55,3 +55,12 @@ The image is built on the first run; rebuild it after code changes with `docker 
 | `example2/empire.json` | 81 |
 | `example3/empire.json` | 90 |
 | `example4/empire.json` | 100 |
+
+## Tests
+
+```bash
+pip install -e './odds-core[test]'
+cd odds-core && pytest
+```
+
+The suite runs against `src/` (not an installed copy) in under a second. Besides the examples above and `fixtures/triangle_loop/`, it checks `cheapest_paths` against full enumeration of simple paths and `get_encounters` against a plain day-by-day search, on a few thousand random small graphs.

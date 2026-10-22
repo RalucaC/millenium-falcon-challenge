@@ -12,3 +12,11 @@ give-me-the-odds = "odds_core.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Test the sources, not an installed copy of odds-core.
+pythonpath = ["src"]
