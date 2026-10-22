@@ -1,0 +1,575 @@
+{
+  "datasets": [
+    {
+      "name": "challenge",
+      "tier": "quick",
+      "description": "The four challenge examples: 5 routes, 4 planets.",
+      "config": "../examples/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "example1",
+          "file": "../examples/example1/empire.json",
+          "expected": 0,
+          "about": "Hoth days 6-8; countdown shorter than the fastest path"
+        },
+        {
+          "name": "example2",
+          "file": "../examples/example2/empire.json",
+          "expected": 81,
+          "about": "Hoth days 6-8, no spare day: arrival and refuel on Hoth are both hunted"
+        },
+        {
+          "name": "example3",
+          "file": "../examples/example3/empire.json",
+          "expected": 90,
+          "about": "Hoth days 6-8, 1 spare day: a detour avoids one"
+        },
+        {
+          "name": "example4",
+          "file": "../examples/example4/empire.json",
+          "expected": 100,
+          "about": "Hoth days 6-8, 2 spare days: waiting avoids them all"
+        }
+      ]
+    },
+    {
+      "name": "triangle_loop",
+      "tier": "quick",
+      "description": "Best plan loops through off-path planets: needs the full-graph search (phase 2).",
+      "config": "../triangle_loop/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "loop",
+          "file": "../triangle_loop/empire.json",
+          "expected": 100,
+          "about": "On the departure, the arrival and the loop planets on chosen days: only the loop avoids them"
+        }
+      ]
+    },
+    {
+      "name": "corner_islands",
+      "tier": "quick",
+      "description": "Departure and arrival in one component; other islands, a planet with only a self-loop, and one only reachable by a route longer than the autonomy. Hunters on the islands never matter.",
+      "config": "data/corner_islands/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "island_hunters",
+          "file": "data/corner_islands/island_hunters.json",
+          "expected": 100,
+          "about": "Every day on every planet outside the departure's component"
+        },
+        {
+          "name": "main_hunted",
+          "file": "data/corner_islands/main_hunted.json",
+          "expected": 90,
+          "about": "One on each of the two fastest paths, no spare day"
+        },
+        {
+          "name": "main_hunted_slack",
+          "file": "data/corner_islands/main_hunted_slack.json",
+          "expected": 100,
+          "about": "Same, with 1 spare day to wait them out"
+        },
+        {
+          "name": "everything_hunted",
+          "file": "data/corner_islands/everything_hunted.json",
+          "expected": 72.9,
+          "about": "Every planet of the departure's component, every day"
+        }
+      ]
+    },
+    {
+      "name": "corner_split",
+      "tier": "quick",
+      "description": "Departure and arrival on two different islands: never reachable, whatever the countdown.",
+      "config": "data/corner_split/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/corner_split/no_hunters.json",
+          "expected": 0,
+          "about": "None; countdown 100,000"
+        },
+        {
+          "name": "hunters",
+          "file": "data/corner_split/hunters.json",
+          "expected": 0,
+          "about": "Every day on a planet of the departure's island"
+        }
+      ]
+    },
+    {
+      "name": "corner_unusable_arrival",
+      "tier": "quick",
+      "description": "The arrival's only routes are longer than the autonomy or a self-loop: unreachable.",
+      "config": "data/corner_unusable_arrival/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/corner_unusable_arrival/no_hunters.json",
+          "expected": 0,
+          "about": "None; countdown 100,000"
+        }
+      ]
+    },
+    {
+      "name": "corner_same_planet",
+      "tier": "quick",
+      "description": "Departure is the arrival: done on day 0, so only a hunter there on day 0 counts.",
+      "config": "data/corner_same_planet/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/corner_same_planet/no_hunters.json",
+          "expected": 100,
+          "about": "None; countdown 0"
+        },
+        {
+          "name": "hunter_day0",
+          "file": "data/corner_same_planet/hunter_day0.json",
+          "expected": 90,
+          "about": "On the departure (= arrival) on day 0"
+        },
+        {
+          "name": "hunter_day1",
+          "file": "data/corner_same_planet/hunter_day1.json",
+          "expected": 100,
+          "about": "On the departure and a neighbour on day 1 only"
+        }
+      ]
+    },
+    {
+      "name": "corner_long_routes",
+      "tier": "quick",
+      "description": "Travel times in the thousands; one route exactly equal to the autonomy, one a day longer (skipped); a refuel forced by one missing day of fuel.",
+      "config": "data/corner_long_routes/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "exact",
+          "file": "data/corner_long_routes/exact.json",
+          "expected": 100,
+          "about": "None; countdown equal to the fastest path (5,002 days)"
+        },
+        {
+          "name": "refuel_hunted",
+          "file": "data/corner_long_routes/refuel_hunted.json",
+          "expected": 81,
+          "about": "On the refuel planet, on its arrival and refuel days"
+        },
+        {
+          "name": "one_day_short",
+          "file": "data/corner_long_routes/one_day_short.json",
+          "expected": 0,
+          "about": "None; countdown one day shorter than the fastest path"
+        },
+        {
+          "name": "long_countdown",
+          "file": "data/corner_long_routes/long_countdown.json",
+          "expected": 90,
+          "about": "Departure days 0-29 and the refuel planet days 2,500-2,599"
+        }
+      ]
+    },
+    {
+      "name": "corner_route_rows",
+      "tier": "quick",
+      "description": "Duplicate rows (same and reversed order), parallel routes with different times, self-loops and a route longer than the autonomy: the CLI prints a warning for each skipped row.",
+      "config": "data/corner_route_rows/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "fast",
+          "file": "data/corner_route_rows/fast.json",
+          "expected": 100,
+          "about": "None"
+        },
+        {
+          "name": "fast_hunted",
+          "file": "data/corner_route_rows/fast_hunted.json",
+          "expected": 90,
+          "about": "On the fastest path's middle planet"
+        },
+        {
+          "name": "slow_parallel_route",
+          "file": "data/corner_route_rows/slow_parallel_route.json",
+          "expected": 100,
+          "about": "On the fast schedule's planet-days: the slower parallel route wins"
+        }
+      ]
+    },
+    {
+      "name": "corner_hunter_inputs",
+      "tier": "quick",
+      "description": "Unusual Empire data: duplicate hunters, unknown planets, days after the countdown, hunters on the departure on day 0 and on the arrival on the arrival day.",
+      "config": "data/corner_hunter_inputs/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "duplicates",
+          "file": "data/corner_hunter_inputs/duplicates.json",
+          "expected": 90,
+          "about": "The same hunter listed 3 times"
+        },
+        {
+          "name": "unknown_planets",
+          "file": "data/corner_hunter_inputs/unknown_planets.json",
+          "expected": 100,
+          "about": "On planets that are not in the routes"
+        },
+        {
+          "name": "after_countdown",
+          "file": "data/corner_hunter_inputs/after_countdown.json",
+          "expected": 100,
+          "about": "On days after the countdown"
+        },
+        {
+          "name": "departure_day0",
+          "file": "data/corner_hunter_inputs/departure_day0.json",
+          "expected": 90,
+          "about": "On the departure on day 0"
+        },
+        {
+          "name": "arrival_hunted",
+          "file": "data/corner_hunter_inputs/arrival_hunted.json",
+          "expected": 90,
+          "about": "On the arrival on the arrival day, no spare day"
+        },
+        {
+          "name": "arrival_hunted_slack",
+          "file": "data/corner_hunter_inputs/arrival_hunted_slack.json",
+          "expected": 100,
+          "about": "Same, with 1 spare day"
+        }
+      ]
+    },
+    {
+      "name": "corner_k_ladder",
+      "tier": "quick",
+      "description": "Chain of 12 planets, autonomy 1: with no slack every day is spent on a planet, so the hunters fix k exactly (0 to 22): odds 100, 90, 81, 72.9, 59.05, 43.05, 25.42, 9.848.",
+      "config": "data/corner_k_ladder/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k00",
+          "file": "data/corner_k_ladder/k00.json",
+          "expected": 100,
+          "about": "None"
+        },
+        {
+          "name": "k01",
+          "file": "data/corner_k_ladder/k01.json",
+          "expected": 90,
+          "about": "On the first 1 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k02",
+          "file": "data/corner_k_ladder/k02.json",
+          "expected": 81,
+          "about": "On the first 2 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k03",
+          "file": "data/corner_k_ladder/k03.json",
+          "expected": 72.9,
+          "about": "On the first 3 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k05",
+          "file": "data/corner_k_ladder/k05.json",
+          "expected": 59.05,
+          "about": "On the first 5 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k08",
+          "file": "data/corner_k_ladder/k08.json",
+          "expected": 43.05,
+          "about": "On the first 8 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k13",
+          "file": "data/corner_k_ladder/k13.json",
+          "expected": 25.42,
+          "about": "On the first 13 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k22",
+          "file": "data/corner_k_ladder/k22.json",
+          "expected": 9.848,
+          "about": "On the first 22 of the 22 forced planet-days, no spare day"
+        },
+        {
+          "name": "k22_slack1",
+          "file": "data/corner_k_ladder/k22_slack1.json",
+          "expected": 31.38,
+          "about": "All 22 forced planet-days, 1 spare day"
+        },
+        {
+          "name": "k22_slack5",
+          "file": "data/corner_k_ladder/k22_slack5.json",
+          "expected": 90,
+          "about": "All 22 forced planet-days, 5 spare days"
+        }
+      ]
+    },
+    {
+      "name": "corner_k_tiny",
+      "tier": "quick",
+      "description": "Chain of 50 planets, autonomy 1, no slack: up to 98 forced encounters, odds below 0.01%.",
+      "config": "data/corner_k_tiny/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k60",
+          "file": "data/corner_k_tiny/k60.json",
+          "expected": 0.1797,
+          "about": "On the first 60 of the 98 forced planet-days, no spare day"
+        },
+        {
+          "name": "k95",
+          "file": "data/corner_k_tiny/k95.json",
+          "expected": 0.004498,
+          "about": "On the first 95 of the 98 forced planet-days, no spare day"
+        },
+        {
+          "name": "k98",
+          "file": "data/corner_k_tiny/k98.json",
+          "expected": 0.003279,
+          "about": "On the first 98 of the 98 forced planet-days, no spare day"
+        }
+      ]
+    },
+    {
+      "name": "corner_complex",
+      "tier": "quick",
+      "description": "15 planets, ~30% of all pairs linked, travel times 1-9 with autonomy 8 (some routes unusable); hunters on a growing share of all planet-days.",
+      "config": "data/corner_complex/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "share10_slack0",
+          "file": "data/corner_complex/share10_slack0.json",
+          "expected": 100,
+          "about": "On 10% of all planet-days (days 0-60); 0 spare days"
+        },
+        {
+          "name": "share30_slack0",
+          "file": "data/corner_complex/share30_slack0.json",
+          "expected": 90,
+          "about": "On 30% of all planet-days (days 0-60); 0 spare days"
+        },
+        {
+          "name": "share50_slack2",
+          "file": "data/corner_complex/share50_slack2.json",
+          "expected": 100,
+          "about": "On 50% of all planet-days (days 0-60); 2 spare days"
+        },
+        {
+          "name": "share70_slack0",
+          "file": "data/corner_complex/share70_slack0.json",
+          "expected": 81,
+          "about": "On 70% of all planet-days (days 0-60); 0 spare days"
+        },
+        {
+          "name": "share85_slack4",
+          "file": "data/corner_complex/share85_slack4.json",
+          "expected": 65.61,
+          "about": "On 85% of all planet-days (days 0-60); 4 spare days"
+        },
+        {
+          "name": "share100_slack3",
+          "file": "data/corner_complex/share100_slack3.json",
+          "expected": 65.61,
+          "about": "On 100% of all planet-days (days 0-60); 3 spare days"
+        }
+      ]
+    },
+    {
+      "name": "corner_maze",
+      "tier": "quick",
+      "description": "5x5 grid with 8 walls, autonomy 4: patrols that force waits, detours and loops.",
+      "config": "data/corner_maze/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "patrol_column2_even_days",
+          "file": "data/corner_maze/patrol_column2_even_days.json",
+          "expected": 100,
+          "about": "Middle column on even days; 6 spare days"
+        },
+        {
+          "name": "blockade_column2",
+          "file": "data/corner_maze/blockade_column2.json",
+          "expected": 90,
+          "about": "Middle column every day: it has to be crossed; 6 spare days"
+        },
+        {
+          "name": "random_half",
+          "file": "data/corner_maze/random_half.json",
+          "expected": 72.9,
+          "about": "50% of all planet-days; 4 spare days"
+        },
+        {
+          "name": "random_most",
+          "file": "data/corner_maze/random_most.json",
+          "expected": 53.14,
+          "about": "80% of all planet-days; 8 spare days"
+        }
+      ]
+    },
+    {
+      "name": "dense12",
+      "tier": "quick",
+      "description": "Complete graph of 12 planets: millions of simple paths, soft cap reached.",
+      "structure": "Complete graph: every pair of the 12 planets is linked by one route (12 \u00d7 11 / 2 = 66 routes). Travel times are random, 1-6 days (12 routes of 1 day, 9 of 2, 15 of 3, 17 of 4, 8 of 5, 5 of 6), so with autonomy 6 every route is usable. The departure and the arrival are linked directly: 3 days, the fastest path.\n\nA simple path (no planet visited twice) can go through any k of the 10 other planets, in any order: 10!/(10-k)! paths for each k from 0 to 10, **9,864,101** in all (3,628,800 of them visit every planet). Only the 10,000 cheapest are stored (soft cap reached); the full-graph search covers the rest.",
+      "config": "data/dense12/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/dense12/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/dense12/hunters_2000.json",
+          "expected": 81,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/dense12/max_limits.json",
+          "expected": 81,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/dense12/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph30",
+      "tier": "quick",
+      "description": "Sparse random graph, 30 planets, 59 routes.",
+      "config": "data/graph30/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/graph30/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/graph30/hunters_2000.json",
+          "expected": 65.61,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/graph30/max_limits.json",
+          "expected": 81,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/graph30/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph60",
+      "tier": "quick",
+      "description": "Sparse random graph, 60 planets, 119 routes.",
+      "config": "data/graph60/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/graph60/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/graph60/hunters_2000.json",
+          "expected": 90,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/graph60/max_limits.json",
+          "expected": 90,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/graph60/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph100",
+      "tier": "full",
+      "description": "Sparse random graph, 100 planets, 199 routes.",
+      "config": "data/graph100/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/graph100/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/graph100/hunters_2000.json",
+          "expected": 90,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/graph100/max_limits.json",
+          "expected": 100,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/graph100/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph150",
+      "tier": "full",
+      "description": "Sparse random graph, 150 planets, 299 routes.",
+      "config": "data/graph150/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/graph150/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/graph150/hunters_2000.json",
+          "expected": 100,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/graph150/max_limits.json",
+          "expected": 100,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/graph150/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    }
+  ]
+}

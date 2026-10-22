@@ -1,0 +1,6 @@
+{
+  "autonomy": 5,
+  "departure": "A",
+  "arrival": "C",
+  "routes_db": "universe.db"
+}
