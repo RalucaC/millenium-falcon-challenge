@@ -1,6 +1,6 @@
-import json
 from pathlib import Path
 
+from ._json import is_json_int, read_json
 from .errors import InvalidInput
 from .models import BountyHunter, Empire
 
@@ -11,16 +11,7 @@ MAX_BOUNTY_HUNTERS = 10_000
 
 def load_empire(path: str | Path) -> Empire:
     """Reads `empire.json` and validates it with `parse_empire`."""
-    path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise InvalidInput({"": "file not found"}) from None
-    except OSError as error:
-        raise InvalidInput({"": f"cannot read file: {error.strerror}"}) from None
-    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):  # RecursionError: deeply nested JSON
-        raise InvalidInput({"": "invalid JSON"}) from None
-    return parse_empire(data)
+    return parse_empire(read_json(Path(path)))
 
 
 def parse_empire(data: object) -> Empire:
@@ -74,7 +65,7 @@ def _check_integer(
         errors[path] = "is required"
         return
     value = obj[key]
-    if not isinstance(value, int) or isinstance(value, bool):
+    if not is_json_int(value):
         errors[path] = "must be an integer"
     elif value < minimum:
         errors[path] = f"must be at least {minimum}"

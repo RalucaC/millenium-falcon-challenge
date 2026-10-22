@@ -1,6 +1,6 @@
-import json
 from pathlib import Path
 
+from ._json import is_json_int, read_json
 from .errors import InvalidInput
 from .models import Config
 
@@ -12,14 +12,7 @@ def load_config(path: str | Path) -> Config:
     Raises `InvalidInput` with every problem found.
     """
     path = Path(path)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise InvalidInput({"": "file not found"}) from None
-    except OSError as error:
-        raise InvalidInput({"": f"cannot read file: {error.strerror}"}) from None
-    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):  # RecursionError: deeply nested JSON
-        raise InvalidInput({"": "invalid JSON"}) from None
+    data = read_json(path)
     if not isinstance(data, dict):
         raise InvalidInput({"": "must be a JSON object"})
 
@@ -28,7 +21,7 @@ def load_config(path: str | Path) -> Config:
     autonomy = data.get("autonomy")
     if "autonomy" not in data:
         errors["autonomy"] = "is required"
-    elif not isinstance(autonomy, int) or isinstance(autonomy, bool):  # True is an int in Python
+    elif not is_json_int(autonomy):
         errors["autonomy"] = "must be an integer"
     elif autonomy <= 0:
         errors["autonomy"] = "must be greater than 0"

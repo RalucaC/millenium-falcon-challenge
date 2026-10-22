@@ -21,7 +21,7 @@ from .routes_builder import DEFAULT_MAX_PATHS, cheapest_paths
 from .universe import read_routes
 
 
-def run(config_path: str | Path, empire_path: str | Path, max_paths: int = DEFAULT_MAX_PATHS) -> int | float:
+def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     """The odds for the two input files. Raises `_InputErrors` naming the file of each problem."""
     problems: list[tuple[Path, InvalidInput]] = []
     config: Config | None = None
@@ -49,9 +49,9 @@ def run(config_path: str | Path, empire_path: str | Path, max_paths: int = DEFAU
             f"{item.route.travel_time} days): {item.reason}"
         )
 
-    paths, truncated = cheapest_paths(routes, config, max_paths)
+    paths, truncated = cheapest_paths(routes, config, DEFAULT_MAX_PATHS)
     if truncated:
-        _warn(f"soft cap reached: only the {max_paths} cheapest paths are used before the full search")
+        _warn(f"soft cap reached: only the {DEFAULT_MAX_PATHS} cheapest paths are used before the full search")
 
     k = get_encounters(config, paths, lambda: build_neighbours(routes), empire)
     return compute_odds(k)
@@ -69,7 +69,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        odds = run(args.config, args.empire)
+        odds = _run(args.config, args.empire)
     except _InputErrors as error:
         for path, invalid in error.problems:
             for field, message in invalid.errors.items():

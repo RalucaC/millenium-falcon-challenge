@@ -11,7 +11,7 @@ Small (≈800 lines), well-typed, well-documented library with a clear split: in
 formatting (`odds`). **Results are correct:** the CLI returns 0 / 81 / 90 / 100 on the four
 challenge examples. Validation is thorough and reports every problem at once.
 
-**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3; Q1 (70 tests in `odds-core/tests/`, run with `pytest` in `odds-core/`); Q2 (ruff + strict mypy, commands in `odds-core/README.md`).
+**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3; Q1 (70 tests in `odds-core/tests/`, run with `pytest` in `odds-core/`); Q2 (ruff + strict mypy, commands in `odds-core/README.md`); Q3 (`run` made private); Q4 (the CLI always uses `DEFAULT_MAX_PATHS`). Q5 closed as by design. Q6 (shared `read_json` / `is_json_int` in `_json.py`).
 
 The main gaps: **no tests**, one **exponential blowup** in `cheapest_paths`, and the library has
 none of the lint / typing / pinning the backend now has.
@@ -51,13 +51,13 @@ stored paths in memory); the backend already filters `BASE_DAYS <= countdown` in
 - **Q2. No lint / format / type check.** *(fixed)* Backend uses ruff + strict mypy; `pyproject.toml` here has
   no tool config or dev dependencies. Strict mypy would flag `cli.py:41` (`config` and `empire`
   are `Optional` after the error check) and `config.py:60` (`db_path` may be `None`).
-- **Q3. Public `run()` raises a private `_InputErrors`** (`cli.py:24,78`). Either make it public or
+- **Q3. Public `run()` raises a private `_InputErrors`** *(fixed)* (`cli.py:24,78`). Either make it public or
   keep `run` private.
-- **Q4. `max_paths` is a `run()` argument but not a CLI flag**, so the soft-cap warning tells the
+- **Q4. `max_paths` is a `run()` argument but not a CLI flag** *(fixed)*, so the soft-cap warning tells the
   user about a limit they cannot change.
-- **Q5. Mixed `int | float` return** from `compute_odds`, and `5e-324` printed for huge `k`. It is
+- **Q5. Mixed `int | float` return** *(by design: CLI and API both return the number 0–100 from `compute_odds`; only the frontend formats it as a percent, `< 0.01%` for tiny values)* from `compute_odds`, and `5e-324` printed for huge `k`. It is
   documented, but surprising for API clients; worth stating in the README output contract.
-- **Q6. Small duplication:** `load_config` / `load_empire` share the same read-and-parse block, and
+- **Q6. Small duplication:** *(fixed)* `load_config` / `load_empire` share the same read-and-parse block, and
   `_is_int` (config) duplicates the check in `_check_integer` (empire). A shared `_read_json` /
   `is_json_int` helper would remove both.
 
