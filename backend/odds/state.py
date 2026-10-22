@@ -1,5 +1,7 @@
 import logging
 import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +26,15 @@ class Universe:
 _universe: Universe | None = None
 
 
+@contextmanager
+def server_input_errors(config_path: Path) -> Generator[None, None, None]:
+    """Turns `InvalidInput` from the server inputs into `ImproperlyConfigured`: the server must not start."""
+    try:
+        yield
+    except InvalidInput as error:
+        raise ImproperlyConfigured(f"Invalid server input ({config_path}): {error}") from None
+
+
 def get_universe() -> Universe:
     if _universe is None:
         raise RuntimeError("The universe is not loaded: load_universe() runs at server start")
@@ -42,7 +53,7 @@ def check_health(db_path: Path | None = None) -> None:
 
 
 def load_universe(config_path: Path | None = None, db_path: Path | None = None) -> Universe:
-    """Reads the startup constants from the app database, without writing (plan B2).
+    """Reads the startup constants from the app database, without writing.
 
     Fails with `ImproperlyConfigured` if the config is invalid, the app database is missing or
     incomplete, or it was built from another autonomy/departure/arrival than the current config.
@@ -51,10 +62,8 @@ def load_universe(config_path: Path | None = None, db_path: Path | None = None) 
     config_path = Path(config_path or settings.CONFIG_PATH)
     db_path = Path(db_path or settings.APP_DB_PATH)
 
-    try:
+    with server_input_errors(config_path):
         config = load_config(config_path)
-    except InvalidInput as error:
-        raise ImproperlyConfigured(f"Invalid server input ({config_path}): {error}") from None
     if not db_path.is_file():
         raise ImproperlyConfigured(f"App database not found: {db_path}. Run `python manage.py init_odds`.")
 
@@ -88,6 +97,10 @@ def load_universe(config_path: Path | None = None, db_path: Path | None = None) 
         logger.warning("No path from %s to %s: every request will return 0", departure, arrival)
     logger.info(
         "Universe loaded: %s -> %s, autonomy %d, min_total_days=%s (generation %s)",
-        departure, arrival, autonomy, min_total_days, generation,
+        departure,
+        arrival,
+        autonomy,
+        min_total_days,
+        generation,
     )
     return _universe

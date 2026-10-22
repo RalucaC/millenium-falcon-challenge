@@ -8,14 +8,15 @@ The commands below are run from the `backend/` folder, with the virtual environm
 
 ```bash
 python3.12 -m venv ../.venv
-../.venv/bin/pip install -r requirements.txt
+../.venv/bin/pip install -r requirements.txt       # app (hash-checked lock)
+../.venv/bin/pip install -r requirements-dev.txt   # dev tools
 ../.venv/bin/pip install -e ../odds-core
 
 ../.venv/bin/python manage.py runserver
 # builds db.sqlite3 from input/ on start, then serves http://localhost:8000/api/odds
 ```
 
-`odds-core` is installed in editable mode (`-e`), so changes to it apply without reinstalling. It is not listed in `requirements.txt`, and it needs its own `pip install` command: as soon as one requirement has a hash, pip checks hashes for everything in the same command, and a local folder has none (`cannot be installed when requiring hashes`).
+Three separate commands on purpose: as soon as one requirement has a hash, pip checks hashes for everything in the same command, and neither the dev tools (plain pins) nor a local folder have any (`cannot be installed when requiring hashes`). `odds-core` is installed in editable mode (`-e`), so changes to it apply without reinstalling.
 
 With Docker instead: `docker compose up --build backend` from the repository root.
 
@@ -32,18 +33,26 @@ Environment variables (all optional):
 | `ODDS_MAX_PATHS` | `10000` | Soft cap on the stored paths |
 | `ODDS_SKIP_INIT` | unset (`1` in the image) | `1`: do not rebuild `db.sqlite3` at startup, only read it |
 
+## Lint, format and type check
+
+The tools come from `requirements-dev.txt` and are configured in `pyproject.toml`:
+
+```bash
+../.venv/bin/ruff check .            # lint (pycodestyle, pyflakes, imports, bugbear, Django, security, ...)
+../.venv/bin/ruff format .           # format (use --check to only report)
+../.venv/bin/mypy .                  # type check, strict, with the Django and DRF plugins
+```
+
+All three must pass before a commit. `ruff check --fix .` applies the safe fixes. mypy reads
+`odds-core` from `../odds-core/src` for its types but does not report its errors (it gets its own lint pass).
+
 ## Dependencies
 
 - `requirements.in`: the direct dependencies, with version ranges. **Edit this file.**
 - `requirements.txt`: the lock file generated from it, with exact versions and hashes for every package (including indirect ones). **Never edit it by hand.** The Docker image installs it with `pip install --require-hashes`.
+- `requirements-dev.txt`: the dev tools (ruff, mypy and its stubs, pip-tools), edited by hand. Exact versions, so everyone gets the same lint and type-check results, but no hashes and no lock: they never reach the Docker image. To upgrade a tool, change its version there.
 
-The lock is generated with [pip-tools](https://pip-tools.readthedocs.io/). Use Python 3.12, the version of the Docker image, so the lock matches what the image installs.
-
-### One-time setup
-
-```bash
-../.venv/bin/pip install pip-tools
-```
+The lock is generated with [pip-tools](https://pip-tools.readthedocs.io/) (in `requirements-dev.txt`). Use Python 3.12, the version of the Docker image, so the lock matches what the image installs.
 
 ### Regenerate the lock after editing `requirements.in`
 
@@ -67,12 +76,13 @@ Versions already in `requirements.txt` are kept as long as they still match the 
 
 ```bash
 ../.venv/bin/pip-sync requirements.txt
+../.venv/bin/pip install -r requirements-dev.txt
 ../.venv/bin/pip install -e ../odds-core
 ```
 
-`pip-sync` removes every package not in `requirements.txt` (except pip-tools itself), including `odds-core`, so install `odds-core` again afterwards.
+`pip-sync` removes every package not in `requirements.txt` (except pip-tools itself), including the other dev tools and `odds-core`, so install them again afterwards.
 
-Commit `requirements.in` and `requirements.txt` together, then rebuild the image (`docker compose up --build backend`).
+Commit `requirements.in` with `requirements.txt`, then rebuild the image (`docker compose up --build backend`).
 
 ### Base image
 

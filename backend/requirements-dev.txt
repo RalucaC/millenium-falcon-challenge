@@ -1,0 +1,8 @@
+# Dev tools (lint, format, type check, lock generation). Not in the Docker image, so plain version
+# pins are enough: no hashes. Install with its own command, after requirements.txt:
+#   pip install -r requirements-dev.txt
+ruff==0.17.1
+mypy==2.4.0
+django-stubs==6.1.2
+djangorestframework-stubs==3.18.1
+pip-tools==7.6.2

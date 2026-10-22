@@ -2,7 +2,7 @@ import sqlite3
 from pathlib import Path
 
 # Concurrent populate() calls (local dev with several workers) wait for each other instead of
-# failing with "database is locked" (plan B2).
+# failing with "database is locked"
 BUSY_TIMEOUT_MS = 30_000
 
 SCHEMA = """

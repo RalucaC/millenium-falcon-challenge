@@ -2,14 +2,14 @@ import hashlib
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
-from odds_core import InvalidInput, cheapest_paths, load_config, read_routes
+from odds_core import cheapest_paths, load_config, read_routes
 
 from .db import SCHEMA, TABLES, connect_write
+from .state import server_input_errors
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +24,10 @@ class PopulateResult:
     generation: str
 
 
-def populate(config_path: Path | None = None, db_path: Path | None = None, max_paths: int | None = None) -> PopulateResult:
-    """Builds the app database from the config and its routes database (plan B2).
+def populate(
+    config_path: Path | None = None, db_path: Path | None = None, max_paths: int | None = None
+) -> PopulateResult:
+    """Builds the app database from the config and its routes database
 
     Reads `millennium-falcon.json` and `routes_db` (read-only), then drops and recreates
     META, ROUTES, PATHS, PATH_STOPS and PATH_DAYS and writes them in one transaction:
@@ -36,17 +38,19 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
     db_path = Path(db_path or settings.APP_DB_PATH)
     max_paths = max_paths or settings.ODDS_MAX_PATHS
 
-    try:
+    with server_input_errors(config_path):
         config = load_config(config_path)
         routes, skipped = read_routes(config.routes_db, config.autonomy)
-    except InvalidInput as error:
-        raise ImproperlyConfigured(f"Invalid server input ({config_path}): {error}") from None
 
     for item in skipped:
         route = item.route
         logger.warning(
             "Skipped ROUTES row %d (%s -> %s, %d days): %s",
-            item.row, route.origin, route.destination, route.travel_time, item.reason,
+            item.row,
+            route.origin,
+            route.destination,
+            route.travel_time,
+            item.reason,
         )
     if skipped:
         logger.warning("Skipped %d of %d ROUTES rows", len(skipped), len(routes) + len(skipped))
@@ -64,6 +68,8 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
         try:
             for table in TABLES:
                 connection.execute(f"DROP TABLE IF EXISTS {table}")
+            # Not executescript(): it COMMITs the open BEGIN IMMEDIATE first, which would break the
+            # single transaction. Splitting on ";" is enough: SCHEMA has no ";" inside a statement.
             for statement in SCHEMA.split(";"):
                 if statement.strip():
                     connection.execute(statement)
@@ -94,7 +100,8 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
                 ),
             )
             connection.execute(
-                "INSERT INTO META (AUTONOMY, DEPARTURE, ARRIVAL, SOURCE_SHA256, MAX_PATHS, TRUNCATED, GENERATION, BUILT_AT)"
+                "INSERT INTO META"
+                " (AUTONOMY, DEPARTURE, ARRIVAL, SOURCE_SHA256, MAX_PATHS, TRUNCATED, GENERATION, BUILT_AT)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     config.autonomy,
@@ -104,7 +111,7 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
                     max_paths,
                     int(truncated),
                     generation,
-                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    datetime.now(UTC).isoformat(timespec="seconds"),
                 ),
             )
             connection.execute("COMMIT")
@@ -124,14 +131,18 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
     )
     logger.info(
         "App database built at %s: %d routes, %d paths, min_total_days=%s (generation %s)",
-        db_path, result.routes, result.paths, result.min_total_days, generation,
+        db_path,
+        result.routes,
+        result.paths,
+        result.min_total_days,
+        generation,
     )
     return result
 
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
-    with open(path, "rb") as file:
+    with path.open("rb") as file:
         for chunk in iter(lambda: file.read(1 << 16), b""):
             digest.update(chunk)
     return digest.hexdigest()

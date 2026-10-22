@@ -35,7 +35,7 @@ const UNEXPECTED_MESSAGE = 'Unexpected error. Please try again.';
 
 /**
  * Turns any error from an API call into an `ApiError`. The server's messages come from the
- * backend error body `{"errors": {"<field path>": "<message>"}}` (plan B5); other bodies (the
+ * backend error body `{"errors": {"<field path>": "<message>"}}`; other bodies (the
  * SSR proxy's plain text errors, HTML pages) give no server messages.
  */
 export function toApiError(error: unknown): ApiError {

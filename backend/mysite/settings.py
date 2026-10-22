@@ -1,6 +1,7 @@
 import os
 import secrets
 from pathlib import Path
+from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -35,7 +36,9 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
 # HEALTHCHECK (127.0.0.1) and calls between containers (backend). A leading dot allows subdomains.
 ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
 
-INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "rest_framework", "odds"]
+# No django.contrib.auth / contenttypes: there is no Django database, and DRF needs neither
+# (no authentication, UNAUTHENTICATED_USER = None).
+INSTALLED_APPS = ["rest_framework", "odds"]
 
 # CommonMiddleware is what enforces ALLOWED_HOSTS (it calls request.get_host()); a disallowed host
 # gets the JSON 400 (handler400). SecurityMiddleware and XFrameOptionsMiddleware add the
@@ -52,7 +55,9 @@ MIDDLEWARE = [
 SILENCED_SYSTEM_CHECKS = ["security.W003", "security.W004", "security.W008"]
 
 ROOT_URLCONF = "mysite.urls"
-DATABASES = {}
+# Also used by runserver, so it starts the odds data through mysite/wsgi.py like gunicorn does.
+WSGI_APPLICATION = "mysite.wsgi.application"
+DATABASES: dict[str, dict[str, Any]] = {}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # POST /api/odds only, never /api/odds/
@@ -64,11 +69,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
-    # Every error body is {"errors": {"<field path>": "<message>"}} (plan B5).
     "EXCEPTION_HANDLER": "common.errors.exception_handler",
 }
 
-# Server inputs (plan B1.3): the config and the routes database it points to (`routes_db`,
+# Server inputs: the config and the routes database it points to (`routes_db`,
 # resolved relative to the config file). MILLENNIUM_FALCON_CONFIG overrides it for tests/deploys.
 INPUT_DIR = BASE_DIR / "input"
 CONFIG_PATH = Path(os.environ.get("MILLENNIUM_FALCON_CONFIG", INPUT_DIR / "millennium-falcon.json"))
@@ -76,7 +80,7 @@ CONFIG_PATH = Path(os.environ.get("MILLENNIUM_FALCON_CONFIG", INPUT_DIR / "mille
 # App database, built by `populate()` (manage.py init_odds) and only read by requests.
 APP_DB_PATH = BASE_DIR / "db.sqlite3"
 
-# Soft cap on the number of stored paths (plan B2).
+# Soft cap on the number of stored paths.
 ODDS_MAX_PATHS = int(os.environ.get("ODDS_MAX_PATHS", "10000"))
 
 LOGGING = {

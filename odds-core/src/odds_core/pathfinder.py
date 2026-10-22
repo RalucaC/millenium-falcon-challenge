@@ -1,4 +1,4 @@
-"""Minimal number of bounty hunter encounters (plan B4).
+"""Minimal number of bounty hunter encounters.
 
 The ship's location is tracked day by day: one encounter for every day on which it is on a
 planet where bounty hunters are that day (arriving, refuelling or waiting; days in

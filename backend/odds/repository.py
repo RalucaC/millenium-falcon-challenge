@@ -1,10 +1,14 @@
-from collections.abc import Iterator
+import sqlite3
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from itertools import groupby
-from pathlib import Path as FilePath
+from pathlib import Path
 
 from django.conf import settings
-from odds_core import Path, PlanetDay, Route, Stop, build_neighbours
+
+# odds_core.Path is a flight path; `Path` stays pathlib.Path in the backend.
+from odds_core import Path as FlightPath
+from odds_core import PlanetDay, Route, Stop, build_neighbours
 
 from .db import connect_read
 
@@ -25,10 +29,10 @@ _DAYS = """
 class Reader:
     """Reads the app database for one request, inside one read transaction."""
 
-    def __init__(self, connection):
+    def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
-    def paths(self, countdown: int) -> Iterator[Path]:
+    def paths(self, countdown: int) -> Iterator[FlightPath]:
         """Stored paths with `BASE_DAYS <= countdown`, cheapest first (`PATH_ID` order).
 
         Streamed: two cursors (stops and days) advance together, so only one path is in
@@ -36,11 +40,12 @@ class Reader:
         """
         stops = groupby(self._connection.execute(_STOPS, (countdown,)), key=lambda row: row[0])
         days = groupby(self._connection.execute(_DAYS, (countdown,)), key=lambda row: row[0])
-        for (path_id, stop_rows), (days_path_id, day_rows) in zip(stops, days):
+        # strict: a path missing from one of the two tables raises instead of being dropped silently.
+        for (path_id, stop_group), (days_path_id, day_rows) in zip(stops, days, strict=True):
             if path_id != days_path_id:
                 raise RuntimeError(f"PATH_STOPS and PATH_DAYS disagree at PATH_ID {path_id}")
-            stop_rows = list(stop_rows)
-            yield Path(
+            stop_rows = list(stop_group)
+            yield FlightPath(
                 base_days=stop_rows[0][1],
                 stops=tuple(Stop(planet, cost) for _, _, planet, cost in stop_rows),
                 days=tuple(PlanetDay(day, planet) for _, day, planet in day_rows),
@@ -56,10 +61,10 @@ class Reader:
 
 
 @contextmanager
-def open_reader(db_path: FilePath | None = None) -> Iterator[Reader]:
+def open_reader(db_path: Path | None = None) -> Generator[Reader, None, None]:
     """A short-lived read-only connection with one read transaction, so the paths and the
     routes of a request always come from the same build of the app database."""
-    connection = connect_read(FilePath(db_path or settings.APP_DB_PATH))
+    connection = connect_read(Path(db_path or settings.APP_DB_PATH))
     connection.isolation_level = None
     try:
         connection.execute("BEGIN")

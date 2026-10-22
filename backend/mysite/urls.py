@@ -5,7 +5,6 @@ from common.errors import not_found
 urlpatterns = [
     # Every API route lives under /api/, so the frontend proxies exactly that prefix.
     path("api/", include("odds.urls")),
-    
     # Last: every other URL (e.g. /api/odds/) gets the JSON 404 body, even with DEBUG on.
     re_path(r"", not_found),
 ]

@@ -1,0 +1,41 @@
+# Tool configuration only: the backend is not a package (dependencies: requirements.in).
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["odds/migrations"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # import order
+    "B",       # bugbear
+    "UP",      # pyupgrade
+    "SIM",     # simplify
+    "C4",      # comprehensions
+    "PTH",     # pathlib instead of os.path / open
+    "DJ",      # Django
+    "S",       # bandit (security)
+    "RUF",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "mysite", "odds"]
+known-third-party = ["odds_core"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+# odds-core ships no py.typed marker: read its sources directly.
+mypy_path = "../odds-core/src"
+exclude = ["^odds/migrations/"]
+
+[tool.django-stubs]
+django_settings_module = "mysite.settings"
+
+# odds-core is typed but not checked here (it gets its own lint pass); its types are still used.
+[[tool.mypy.overrides]]
+module = ["odds_core", "odds_core.*"]
+ignore_errors = true

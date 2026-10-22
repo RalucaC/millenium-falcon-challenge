@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Empire } from './empire.model';
 
-/** Probability of success in percent, 0 to 100, already rounded by the backend (plan B5). */
+/** Probability of success in percent, 0 to 100, already rounded by the backend */
 export interface OddsResponse {
   odds: number;
 }

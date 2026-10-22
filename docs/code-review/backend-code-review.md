@@ -4,7 +4,7 @@ Review of the Django backend (`backend/`) for correctness, production readiness 
 quality / readability. Reviewed at commit `4546b73` (2026-10-22). No fixes applied yet: every item
 below is open unless marked otherwise.
 
-**Fixed since the review:** P1 (production settings); P2 (Django 5.2 LTS); B2, B3, B4 (every error is JSON); P5 (health check); P6, P10 (pinned, hash-checked dependencies and base image); P13 (one Dockerfile content). Follow-up work is tracked in [`docs/todo.md`](../todo.md).
+**Fixed since the review:** P1 (production settings); P2 (Django 5.2 LTS); B2, B3, B4 (every error is JSON); P5 (health check); P6, P10 (pinned, hash-checked dependencies and base image); P13 (one Dockerfile content); B6, Q3–Q7, Q9, Q10 (lint, format, strict typing, code quality). Follow-up work is tracked in [`docs/todo.md`](../todo.md).
 
 **Scope.** `backend/` in full (settings, URLs, WSGI/ASGI, the `odds` app, the Dockerfile,
 `requirements.txt`). The algorithm in `odds-core` is reviewed in
@@ -41,7 +41,7 @@ edges:
 | Tests | ❌ none (backend and `odds-core`) |
 | Production settings | ✅ env-based `DEBUG` / `ALLOWED_HOSTS` / `SECRET_KEY`, Django 5.2 LTS |
 | Operations | 🟡 non-root image, prebuilt DB; no health check, fixed gunicorn config, unpinned deps |
-| Code quality | 🟡 small, readable, well commented; some dead data, a `Path` name clash, no linter/type checker |
+| Code quality | ✅ ruff (lint + format) and strict mypy pass; 🟡 Q1 rename in `odds-core`, Q2 (with B1) |
 
 Legend: ✅ good · ⬜ open · 🟡 partly done or accepted · ❌ missing
 
@@ -69,7 +69,7 @@ limited impact · **Low** = edge case, latent issue or misleading error.
 | B3 | Low | Deeply nested JSON (`[[[[…]]]]`) raises `RecursionError` in the parser, so the client gets **500** plus a logged traceback instead of 400 "invalid JSON". Verified | **Done:** `common/parsers.py` subclasses DRF's `JSONParser` and turns `RecursionError` into `ParseError`, so 400 "invalid JSON". Done in the parser, not the handler, so a `RecursionError` from a real bug elsewhere is still a 500 | ✅ |
 | B4 | Low | Errors outside DRF views are HTML, not the `{"errors": …}` shape. `GET /api/nope` and `POST /api/odds/` return Django's debug 404 page today (it lists the URL patterns), and a plain HTML 404/500 once `DEBUG = False` | **Done:** a last catch-all route in `mysite/urls.py` returns the JSON 404 for every unknown URL, with `DEBUG` on or off (`handler404` alone only works with `DEBUG` off); `handler400` / `handler500` return the JSON body too | ✅ |
 | B5 | Low | `common.errors.exception_handler` replaces DRF's default handler completely, so Django's `Http404` / `PermissionDenied` are no longer turned into 404/403. They would become 500 "internal error". Nothing raises them today, so this is latent | Call `rest_framework.views.exception_handler` first and reshape its response, or convert `Http404` / `PermissionDenied` explicitly | ⬜ |
-| B6 | Low | `Reader.paths` uses a plain `zip(stops, days)`: if one stream is shorter, the remaining paths are dropped silently. The `PATH_ID` check only catches misaligned IDs | `zip(stops, days, strict=True)` (Python 3.10+) | ⬜ |
+| B6 | Low | `Reader.paths` uses a plain `zip(stops, days)`: if one stream is shorter, the remaining paths are dropped silently. The `PATH_ID` check only catches misaligned IDs | **Done (found again by ruff B905):** `zip(stops, days, strict=True)` | ✅ |
 | B7 | Low | `open_reader` runs `COMMIT` in a `finally`, and `populate` runs `ROLLBACK` in an `except`. If that statement fails (e.g. SQLite already rolled back after `SQLITE_FULL`), its error replaces the original one | Wrap the cleanup statement in its own `try`, or check `connection.in_transaction` first | ⬜ |
 | B8 | Low | `populate(max_paths=0)` silently uses the default (`max_paths or settings.ODDS_MAX_PATHS`). A non-numeric `ODDS_MAX_PATHS` crashes at settings import with a bare `ValueError`, and `0` or negative only fails later inside `cheapest_paths` | `if max_paths is None`; validate `ODDS_MAX_PATHS >= 1` in settings with a clear `ImproperlyConfigured` | ⬜ |
 | B9 | Low | `load_universe` calls `load_config`, which requires `routes_db` to exist at **runtime**, but the server never reads it at runtime. The source DB must ship with every server, which conflicts with the target layout in `prod_architecture.md` | Validate only the JSON at runtime (e.g. a `check_routes_db=False` flag); keep the full check in `init_odds` | ⬜ |
@@ -134,16 +134,16 @@ The code is small (≈530 lines), modules have one job each (`db` schema, `loade
 
 | # | Problem | Suggestion | |
 |---|---|---|---|
-| Q1 | `Path` means two things: `odds_core.Path` (a route) and `pathlib.Path`. `repository.py` renames the latter to `FilePath`, while `loader.py` / `state.py` use `Path` for files. Readers have to check the imports | Rename the domain type (e.g. `odds_core.Itinerary` or `FlightPath`), or always import `pathlib` as a module | ⬜ |
-| Q2 | Data written but never read: `SOURCE_SHA256`, `MAX_PATHS`, `TRUNCATED`, `BUILT_AT`; `GENERATION` is only logged | Use them (B1, health endpoint, logs), or drop them from the schema | ⬜ |
-| Q3 | Startup relies on side effects: `wsgi.py` / `asgi.py` set `ODDS_SERVER=1` in `os.environ` so that `AppConfig.ready()` can guess it runs in a server, plus an `argv` check for `runserver`. Django's docs advise against heavy work and DB access in `ready()` | Plan B2's alternative is more explicit: call `odds.startup()` in `wsgi.py` / `asgi.py` after `get_*_application()`, and keep only the `runserver` case in `ready()` | ⬜ |
-| Q4 | Duplicate code: `load_config` → `ImproperlyConfigured(f"Invalid server input …")` appears in both `loader.py` and `state.py` | One helper, e.g. `state.load_server_config()` | ⬜ |
-| Q5 | `INSTALLED_APPS` still has `django.contrib.auth` and `contenttypes` while `DATABASES = {}`. Plan B1 says to drop them if nothing needs them | Remove them and run the server/tests to confirm DRF needs neither (`UNAUTHENTICATED_USER = None` is already set) | ⬜ |
-| Q6 | `SCHEMA.split(";")` looks fragile (it breaks on a `;` inside a string or a trigger) and gives no reason for not using `executescript` | Add a comment: `executescript` would `COMMIT` the open `BEGIN IMMEDIATE` and break atomicity. Or keep the statements as a tuple | ⬜ |
-| Q7 | No Python linting, formatting or type checking. The code has type hints, but nothing checks them; the frontend has ESLint, Prettier and `strict` | Add `ruff` (lint + format) and `mypy` / `pyright` (`strict` for `odds`), via one `pyproject.toml` at the repo root or in `backend/` | ⬜ |
+| Q1 | `Path` means two things: `odds_core.Path` (a route) and `pathlib.Path`. `repository.py` renames the latter to `FilePath`, while `loader.py` / `state.py` use `Path` for files. Readers have to check the imports | **Done in the backend:** `Path` is always `pathlib.Path`; `repository.py` imports the odds-core type as `FlightPath`. Still open: renaming the type in `odds-core` itself (library + CLI) | 🟡 |
+| Q2 | Data written but never read: `SOURCE_SHA256`, `MAX_PATHS`, `TRUNCATED`, `BUILT_AT`; `GENERATION` is only logged | Open, together with B1: `SOURCE_SHA256` and `MAX_PATHS` are what B1 should check | ⬜ |
+| Q3 | Startup relies on side effects: `wsgi.py` / `asgi.py` set `ODDS_SERVER=1` in `os.environ` so that `AppConfig.ready()` can guess it runs in a server, plus an `argv` check for `runserver`. Django's docs advise against heavy work and DB access in `ready()` | **Done:** `odds/startup.py` `start()` is called explicitly at the end of `mysite/wsgi.py`; `WSGI_APPLICATION = "mysite.wsgi.application"` makes `runserver` use the same file (only in the serving process). `ready()`, the `ODDS_SERVER` env var and the `argv` check are gone. Verified: `check` / `shell` / `init_odds` start nothing; `runserver` (with and without reloader) builds and loads once; gunicorn loads once per worker; a bad config stops gunicorn ("Worker failed to boot"). `mysite/asgi.py` was removed: nothing used it (gunicorn and runserver are WSGI) and it duplicated the startup call. `odds/apps.py` was removed too: with `ready()` gone, `OddsConfig` only repeated Django's default config | ✅ |
+| Q4 | Duplicate code: `load_config` → `ImproperlyConfigured(f"Invalid server input …")` appears in both `loader.py` and `state.py` | **Done:** `state.server_input_errors(config_path)`, a context manager used by `load_universe` and `populate` | ✅ |
+| Q5 | `INSTALLED_APPS` still has `django.contrib.auth` and `contenttypes` while `DATABASES = {}`. Plan B1 says to drop them if nothing needs them | **Done:** `INSTALLED_APPS = ["rest_framework", "odds"]`; checks, server, 405/OPTIONS/400 responses unchanged | ✅ |
+| Q6 | `SCHEMA.split(";")` looks fragile (it breaks on a `;` inside a string or a trigger) and gives no reason for not using `executescript` | **Done:** comment at the `split(";")` explaining that `executescript` would `COMMIT` the open transaction | ✅ |
+| Q7 | No Python linting, formatting or type checking. The code has type hints, but nothing checks them; the frontend has ESLint, Prettier and `strict` | **Done:** `backend/pyproject.toml` configures `ruff` (lint: E/W/F/I/B/UP/SIM/C4/PTH/DJ/S/RUF; format, line length 120) and `mypy --strict` with the Django and DRF plugins; tools pinned by version (no hashes: they never reach the image) in a hand-written `requirements-dev.txt`. All code is annotated and all three pass. Commands in `backend/README.md`. Not yet: CI, a pre-commit hook, and the same tools for `odds-core` (mypy reads it but ignores its errors; it has 5 strict errors today) | ✅ |
 | Q8 | Many comments point to plan sections ("plan B2", "plan B5"). That helps now but goes stale as the plan changes | Keep the reason in the comment itself; plan references are fine as extras | 🟡 |
-| Q9 | `views.py`: the variable `k` and the early-exit rule (`countdown < min_total_days`) need the docs to understand | `encounters = get_encounters(...)`, and a one-line comment that the cheapest path is always stored, so the early exit is exact | ⬜ |
-| Q10 | The root URL lambda (`"Hello World"`) is a scaffold leftover | Remove it, or replace it with the health endpoint (P5) | ⬜ |
+| Q9 | `views.py`: the variable `k` and the early-exit rule (`countdown < min_total_days`) need the docs to understand | **Done:** `k` is now `encounters`, with one-line comments for it and for why the early exit is exact | ✅ |
+| Q10 | The root URL lambda (`"Hello World"`) is a scaffold leftover | **Done:** the route was removed | ✅ |
 
 ---
 
@@ -180,7 +180,7 @@ Add them to CI with the linters from Q7.
 4. **B1 + P7 + Q2**: check the source hash and make the DB path configurable. Together they are
    what the `prod_architecture.md` target needs.
 5. ~~**P5, P6**~~ ✅, **P8, P9**: health check, pinned dependencies, logging, read-only image.
-6. **Q1–Q10 and Q7** (linters), whenever the code is touched.
+6. ~~**Q3–Q7, Q9, Q10**~~ ✅; open: Q1 in `odds-core`, Q2 (with B1).
 7. **P4**, as planned in `todo.md`, once measurements exist.
 
 ---

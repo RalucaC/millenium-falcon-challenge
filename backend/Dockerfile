@@ -20,7 +20,7 @@ RUN pip install --no-cache-dir --no-deps /app/odds-core
 COPY backend/ .
 
 # Build the app DB (db.sqlite3) from input/ into the image; at runtime every worker only reads it
-# (plan B2). Changing input/ means rebuilding the image.
+# Changing input/ means rebuilding the image.
 RUN python manage.py init_odds
 ENV ODDS_SKIP_INIT=1
 
