@@ -34,8 +34,3 @@ exclude = ["^odds/migrations/"]
 
 [tool.django-stubs]
 django_settings_module = "mysite.settings"
-
-# odds-core is typed but not checked here (it gets its own lint pass); its types are still used.
-[[tool.mypy.overrides]]
-module = ["odds_core", "odds_core.*"]
-ignore_errors = true

@@ -58,9 +58,26 @@ The image is built on the first run; rebuild it after code changes with `docker 
 
 ## Tests
 
+Install the dev tools once, from the repository root: `.venv/bin/pip install -e './odds-core[dev]'` (pytest, plus ruff
+and mypy at the backend's versions). Then, from `odds-core/`:
+
 ```bash
-pip install -e './odds-core[test]'
-cd odds-core && pytest
+../.venv/bin/pytest                  # all tests
+../.venv/bin/pytest tests/test_cli.py   # one file (-v lists each test, -k <word> filters by name)
 ```
 
 The suite runs against `src/` (not an installed copy) in under a second. Besides the examples above and `fixtures/triangle_loop/`, it checks `cheapest_paths` against full enumeration of simple paths and `get_encounters` against a plain day-by-day search, on a few thousand random small graphs.
+
+## Lint, format and type check
+
+The tools are configured in `pyproject.toml`. From `odds-core/`:
+
+```bash
+../.venv/bin/ruff check .            # lint (pycodestyle, pyflakes, imports, bugbear, pyupgrade, security, ...)
+../.venv/bin/ruff format .           # format (use --check to only report)
+../.venv/bin/mypy                    # type check, strict (src and tests)
+```
+
+All three, and the tests, must pass before a commit. `ruff check --fix .` applies the safe fixes. The rules are
+the backend's minus the Django ones; in `tests/`, `assert` and `random` are allowed. The backend's `mypy` also
+checks `odds_core`, since it reads its sources.

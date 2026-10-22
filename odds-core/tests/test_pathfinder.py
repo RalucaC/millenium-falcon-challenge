@@ -20,6 +20,8 @@ from odds_core import (
     load_empire,
     read_routes,
 )
+from odds_core.models import Path as StoredPath
+from odds_core.pathfinder import Neighbours
 
 from .conftest import CHALLENGE_ROUTES, EXAMPLES, TRIANGLE, config, write_db, write_json
 
@@ -110,7 +112,7 @@ def test_stops_at_the_first_path_slower_than_the_countdown() -> None:
     # Review C3: paths come cheapest first, so nothing after a too-slow path is read.
     paths, _ = cheapest_paths(CHALLENGE_ROUTES, config())
 
-    def stream() -> Iterator:
+    def stream() -> Iterator[StoredPath]:
         yield from paths[:2]
         raise AssertionError("read past the countdown")
 
@@ -118,7 +120,7 @@ def test_stops_at_the_first_path_slower_than_the_countdown() -> None:
 
 
 def test_phase_2_skipped_when_phase_1_finds_zero() -> None:
-    def no_graph() -> dict:
+    def no_graph() -> Neighbours:
         raise AssertionError("phase 2 ran")
 
     paths, _ = cheapest_paths(CHALLENGE_ROUTES, config())

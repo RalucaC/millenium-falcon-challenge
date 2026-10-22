@@ -44,7 +44,7 @@ The tools come from `requirements-dev.txt` and are configured in `pyproject.toml
 ```
 
 All three must pass before a commit. `ruff check --fix .` applies the safe fixes. mypy reads
-`odds-core` from `../odds-core/src` for its types but does not report its errors (it gets its own lint pass).
+`odds-core` from `../odds-core/src` and checks it too (it also has its own lint pass, see `odds-core/README.md`).
 
 ## Dependencies
 

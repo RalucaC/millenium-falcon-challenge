@@ -15,8 +15,42 @@ where = ["src"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+# Same lint and type-check tools as the backend (backend/requirements-dev.txt pins their versions).
+dev = ["pytest>=8", "ruff==0.17.1", "mypy==2.4.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Test the sources, not an installed copy of odds-core.
 pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# The backend's rules, minus the Django ones.
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # import order
+    "B",       # bugbear
+    "UP",      # pyupgrade
+    "SIM",     # simplify
+    "C4",      # comprehensions
+    "PTH",     # pathlib instead of os.path / open
+    "S",       # bandit (security)
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest checks; the random graphs are test data, not secrets.
+"tests/*" = ["S101", "S311"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["odds_core"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"

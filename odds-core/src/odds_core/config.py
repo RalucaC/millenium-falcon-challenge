@@ -28,7 +28,7 @@ def load_config(path: str | Path) -> Config:
     autonomy = data.get("autonomy")
     if "autonomy" not in data:
         errors["autonomy"] = "is required"
-    elif not _is_int(autonomy):
+    elif not isinstance(autonomy, int) or isinstance(autonomy, bool):  # True is an int in Python
         errors["autonomy"] = "must be an integer"
     elif autonomy <= 0:
         errors["autonomy"] = "must be greater than 0"
@@ -55,11 +55,6 @@ def load_config(path: str | Path) -> Config:
         if not db_path.is_file():
             errors["routes_db"] = f"file not found: {db_path}"
 
-    if errors:
+    if errors or db_path is None:  # db_path is None only when routes_db has an error
         raise InvalidInput(errors)
-    return Config(autonomy=autonomy, departure=data["departure"], arrival=data["arrival"], routes_db=db_path)
-
-
-def _is_int(value: object) -> bool:
-    """A real JSON integer (`True` is an `int` in Python, so booleans are excluded)."""
-    return isinstance(value, int) and not isinstance(value, bool)
+    return Config(autonomy=data["autonomy"], departure=data["departure"], arrival=data["arrival"], routes_db=db_path)

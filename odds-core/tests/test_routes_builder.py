@@ -3,12 +3,12 @@ import time
 
 import pytest
 
-from odds_core import Config, PlanetDay, Route, cheapest_paths
+from odds_core import Config, Path, PlanetDay, Route, cheapest_paths
 
 from .conftest import CHALLENGE_ROUTES, config
 
 
-def summary(paths: list) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
+def summary(paths: list[Path]) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
     return [(p.base_days, tuple(s.planet for s in p.stops), tuple(s.cost for s in p.stops)) for p in paths]
 
 

@@ -63,11 +63,13 @@ def parse_empire(data: object) -> Empire:
         raise InvalidInput(errors)
     return Empire(
         countdown=data["countdown"],
-        bounty_hunters=tuple(BountyHunter(h["planet"], h["day"]) for h in hunters),
+        bounty_hunters=tuple(BountyHunter(h["planet"], h["day"]) for h in data["bounty_hunters"]),
     )
 
 
-def _check_integer(obj: dict, key: str, path: str, minimum: int, maximum: int | None, errors: dict[str, str]) -> None:
+def _check_integer(
+    obj: dict[str, object], key: str, path: str, minimum: int, maximum: int | None, errors: dict[str, str]
+) -> None:
     if key not in obj:
         errors[path] = "is required"
         return

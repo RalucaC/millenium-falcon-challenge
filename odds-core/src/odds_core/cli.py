@@ -14,6 +14,7 @@ from pathlib import Path
 from .config import load_config
 from .empire import load_empire
 from .errors import InvalidInput
+from .models import Config, Empire
 from .odds import compute_odds
 from .pathfinder import build_neighbours, get_encounters
 from .routes_builder import DEFAULT_MAX_PATHS, cheapest_paths
@@ -23,7 +24,8 @@ from .universe import read_routes
 def run(config_path: str | Path, empire_path: str | Path, max_paths: int = DEFAULT_MAX_PATHS) -> int | float:
     """The odds for the two input files. Raises `_InputErrors` naming the file of each problem."""
     problems: list[tuple[Path, InvalidInput]] = []
-    config = empire = None
+    config: Config | None = None
+    empire: Empire | None = None
     try:
         config = load_config(config_path)
     except InvalidInput as error:
@@ -33,7 +35,7 @@ def run(config_path: str | Path, empire_path: str | Path, max_paths: int = DEFAU
         empire = load_empire(empire_path)
     except InvalidInput as error:
         problems.append((Path(empire_path), error))
-    if problems:
+    if config is None or empire is None:  # same as `if problems`, but mypy can follow it
         raise _InputErrors(problems)
 
     try:
@@ -60,7 +62,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="give-me-the-odds",
         description="Print the probability (in %) that the Millennium Falcon reaches its arrival in time.",
     )
-    parser.add_argument("config", help="path to millennium-falcon.json (routes_db is either absolute or resolved relative to it)")
+    parser.add_argument(
+        "config", help="path to millennium-falcon.json (routes_db is either absolute or resolved relative to it)"
+    )
     parser.add_argument("empire", help="path to empire.json")
     args = parser.parse_args(argv)
 

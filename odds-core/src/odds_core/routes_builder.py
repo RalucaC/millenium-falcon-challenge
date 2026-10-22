@@ -91,7 +91,9 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
         stack.append(iter(neighbours[planet]))
 
     keys = sorted(item.key for item in kept)
-    return [_build_path(path_planets, path_routes, routes, autonomy) for _, path_planets, path_routes in keys], truncated
+    return [
+        _build_path(path_planets, path_routes, routes, autonomy) for _, path_planets, path_routes in keys
+    ], truncated
 
 
 @dataclass(frozen=True, slots=True)
