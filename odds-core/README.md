@@ -45,6 +45,25 @@ docker compose run --rm cli examples/millennium-falcon.json examples/example2/em
 
 The image is built on the first run; rebuild it after code changes with `docker compose build cli`. To use other input files, put them under `fixtures/` (or mount another folder with `-v "$PWD/my-input:/data:ro"`).
 
+### 4. Use the prebuilt binary (Linux x86_64)
+
+`odds-core/bin/give-me-the-odds-linux-x86_64` is a single-file executable, committed to the repository. It needs Linux x86_64 with glibc 2.36 or newer (Debian 12, Ubuntu 22.04 and later):
+
+```bash
+odds-core/bin/give-me-the-odds-linux-x86_64 fixtures/examples/millennium-falcon.json fixtures/examples/example2/empire.json
+# 81
+```
+
+Same arguments, output and exit codes as `give-me-the-odds`. It is built with PyInstaller from the entry script `odds-core/give_me_the_odds.py`.
+
+**Rebuild it after any change to `odds-core/src/`**, and commit it with that change (the binary does not update itself):
+
+```bash
+./odds-core/build-binary.sh
+```
+
+The script needs only Docker. It builds in a pinned Debian bookworm Python image with a pinned PyInstaller version (the older glibc there is what lets the binary run on more systems), then runs example 2 with the result. It leaves no `build/`, `dist/` or `.spec` behind.
+
 ## Examples
 
 `fixtures/examples/` holds the four challenge examples (one shared `millennium-falcon.json` and `universe.db`):

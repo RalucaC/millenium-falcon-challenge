@@ -11,7 +11,7 @@ Small (≈800 lines), well-typed, well-documented library with a clear split: in
 formatting (`odds`). **Results are correct:** the CLI returns 0 / 81 / 90 / 100 on the four
 challenge examples. Validation is thorough and reports every problem at once.
 
-**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3; Q1 (70 tests in `odds-core/tests/`, run with `pytest` in `odds-core/`); Q2 (ruff + strict mypy, commands in `odds-core/README.md`); Q3 (`run` made private); Q4 (the CLI always uses `DEFAULT_MAX_PATHS`). Q5 closed as by design. Q6 (shared `read_json` / `is_json_int` in `_json.py`).
+**Fixed since the review:** C1 (the 12 s case now runs in 0.05 s; on 15,000 random graphs and caps it returns exactly the same paths as before); C2 (deeply nested JSON gives `invalid JSON`, exit 1); C3; Q1 (70 tests in `odds-core/tests/`, run with `pytest` in `odds-core/`); Q2 (ruff + strict mypy, commands in `odds-core/README.md`); Q3 (`run` made private); Q4 (the CLI always uses `DEFAULT_MAX_PATHS`). Q5 closed as by design. Q6 (shared `read_json` / `is_json_int` in `_json.py`); K1–K3 (pinned base image, `.dockerignore`, PyInstaller build documented).
 
 The main gaps: **no tests**, one **exponential blowup** in `cheapest_paths`, and the library has
 none of the lint / typing / pinning the backend now has.
@@ -63,10 +63,10 @@ stored paths in memory); the backend already filters `BASE_DAYS <= countdown` in
 
 ## 3. Packaging
 
-- **K1. Docker image not pinned** (`python:3.12-slim` without digest), unlike the backend (P10).
-- **K2. `odds-core/build/` is copied into the image.** It is git-ignored but missing from
+- **K1. Docker image not pinned** *(fixed)* (`python:3.12-slim` without digest), unlike the backend (P10).
+- **K2. `odds-core/build/` is copied into the image.** *(fixed)* It is git-ignored but missing from
   `.dockerignore`; stale files in `build/lib` can end up in the installed package.
-- **K3. `give_me_the_odds.py` only works after `pip install`** (it imports `odds_core` without
+- **K3. `give_me_the_odds.py` only works after `pip install`** *(fixed: it is the PyInstaller entry script; the Linux binary is built by `odds-core/build-binary.sh` into `odds-core/bin/`)* (it imports `odds_core` without
   `src/` on the path). Document it or drop it in favour of the `give-me-the-odds` entry point.
 
 ## 4. Already right

@@ -7,4 +7,9 @@ docs
 **/__pycache__
 **/*.egg-info
 **/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+odds-core/build
+odds-core/dist
+odds-core/bin
 backend/db.sqlite3
