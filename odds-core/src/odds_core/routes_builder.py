@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from .models import Config, Path, PlanetDay, Route, Stop
+from .pathfinder import build_neighbours, distances_to
 
 DEFAULT_MAX_PATHS = 10_000
 
@@ -15,9 +16,11 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
     `truncated`, true when the soft cap cut at least one path or partial path.
 
     The DFS keeps the best `max_paths` complete paths in a max-heap ordered by the same key,
-    so ties at the cutoff never depend on the exploration order. Once the heap is full, a
-    partial path is pruned when its base days are already >= the worst kept path's: any
-    extension adds at least one day.
+    so ties at the cutoff never depend on the exploration order. A partial path is dropped
+    when its planet cannot reach the arrival at all, and, once the heap is full, when its base
+    days plus the shortest travel time to the arrival (a lower bound) exceed the worst kept
+    path's. Without the first rule a disconnected arrival makes the DFS enumerate every simple
+    path of the departure's component.
     """
     if max_paths < 1:
         raise ValueError("max_paths must be at least 1")
@@ -32,6 +35,7 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
             continue
         neighbours[route.origin].append((route.destination, route.travel_time, index))
         neighbours[route.destination].append((route.origin, route.travel_time, index))
+    dist = distances_to(arrival, build_neighbours(routes), autonomy)
 
     kept: list[_Kept] = []  # max-heap: the root is the worst kept path
     truncated = False
@@ -55,7 +59,7 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
             continue
 
         planet, travel_time, route_id = step
-        if planet in on_path:
+        if planet in on_path or planet not in dist:
             continue
         day, fuel = days[-1], fuels[-1]
         if travel_time > fuel:  # refuel only when the next leg does not fit
@@ -74,7 +78,8 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
                     heapq.heapreplace(kept, _Kept(key))
             continue
 
-        if len(kept) == max_paths and day >= kept[0].key[0]:
+        # `>` and not `>=`: a path ending on the worst kept day can still win the tie-break.
+        if len(kept) == max_paths and day + dist[planet] > kept[0].key[0]:
             truncated = True
             continue
 

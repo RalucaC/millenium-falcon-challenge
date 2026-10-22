@@ -176,7 +176,7 @@ def _best_on_graph(
     and waits are not generated, so the work does not grow with the countdown.
     """
     autonomy, arrival = config.autonomy, config.arrival
-    dist = _distances_to(arrival, neighbours, autonomy)
+    dist = distances_to(arrival, neighbours, autonomy)
     if dist.get(config.departure, _INFINITY) > countdown:
         return None
 
@@ -222,7 +222,7 @@ def _best_on_graph(
     return None
 
 
-def _distances_to(target: str, neighbours: Neighbours, autonomy: int) -> dict[str, int]:
+def distances_to(target: str, neighbours: Neighbours, autonomy: int) -> dict[str, int]:
     """Shortest travel days from every planet to `target`, ignoring fuel (never overestimates)."""
     dist = {target: 0}
     queue = [(0, target)]
