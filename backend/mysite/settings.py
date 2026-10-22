@@ -16,12 +16,12 @@ APPEND_SLASH = False
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PARSER_CLASSES": ["common.parsers.JSONParser"],
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
     # Every error body is {"errors": {"<field path>": "<message>"}} (plan B5).
-    "EXCEPTION_HANDLER": "odds.errors.exception_handler",
+    "EXCEPTION_HANDLER": "common.errors.exception_handler",
 }
 
 # Server inputs (plan B1.3): the config and the routes database it points to (`routes_db`,
@@ -40,5 +40,8 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
-    "loggers": {"odds": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "loggers": {
+        "odds": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
 }

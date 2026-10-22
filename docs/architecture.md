@@ -1,5 +1,5 @@
 1. Django Web server
-Version: 4.2
+Version: 5.2 LTS
 Functionalities:
 
 a. Startup
