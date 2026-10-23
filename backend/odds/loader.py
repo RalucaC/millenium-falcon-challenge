@@ -17,16 +17,13 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class PopulateResult:
     routes: int
-    skipped: int
     paths: int
     truncated: bool
     min_total_days: int | None
     generation: str
 
 
-def populate(
-    config_path: Path | None = None, db_path: Path | None = None, max_paths: int | None = None
-) -> PopulateResult:
+def populate(config_path: Path | None = None, db_path: Path | None = None, max_paths: int | None = None) -> int:
     """Builds the app database from the config and its routes database
 
     Reads `millennium-falcon.json` and `routes_db` (read-only), then drops and recreates
@@ -40,20 +37,7 @@ def populate(
 
     with server_input_errors(config_path):
         config = load_config(config_path)
-        routes, skipped = read_routes(config.routes_db, config.autonomy)
-
-    for item in skipped:
-        route = item.route
-        logger.warning(
-            "Skipped ROUTES row %d (%s -> %s, %d days): %s",
-            item.row,
-            route.origin,
-            route.destination,
-            route.travel_time,
-            item.reason,
-        )
-    if skipped:
-        logger.warning("Skipped %d of %d ROUTES rows", len(skipped), len(routes) + len(skipped))
+        routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
 
     paths, truncated = cheapest_paths(routes, config, max_paths)
     if truncated:
@@ -123,7 +107,6 @@ def populate(
 
     result = PopulateResult(
         routes=len(routes),
-        skipped=len(skipped),
         paths=len(paths),
         truncated=truncated,
         min_total_days=paths[0].base_days if paths else None,
@@ -137,7 +120,7 @@ def populate(
         result.min_total_days,
         generation,
     )
-    return result
+    return result.routes
 
 
 def _sha256(path: Path) -> str:

@@ -66,14 +66,14 @@ def empire(countdown: int, *hunters: tuple[str, int]) -> Empire:
 @pytest.mark.parametrize("max_paths", [1, 10_000])
 def test_challenge_examples(example: str, max_paths: int) -> None:
     cfg = load_config(EXAMPLES / "millennium-falcon.json")
-    routes, _ = read_routes(cfg.routes_db, cfg.autonomy)
+    routes = read_routes(cfg.routes_db, cfg.autonomy)
     expected = json.loads((EXAMPLES / example / "expected.json").read_text())["odds"]
     assert compute_odds(encounters(routes, cfg, load_empire(EXAMPLES / example / "empire.json"), max_paths)) == expected
 
 
 def test_triangle_loop_needs_phase_2() -> None:
     cfg = load_config(TRIANGLE / "millennium-falcon.json")
-    routes, _ = read_routes(cfg.routes_db, cfg.autonomy)
+    routes = read_routes(cfg.routes_db, cfg.autonomy)
     hunters = load_empire(TRIANGLE / "empire.json")
     paths, _ = cheapest_paths(routes, cfg)
     assert get_encounters(cfg, paths, dict, hunters) == 1  # phase 1 only (empty graph for phase 2)
@@ -87,7 +87,7 @@ def test_triangle_loop_with_reversed_rows(tmp_path: Path) -> None:
         tmp_path / "mf.json", {"autonomy": 10, "departure": "P0", "arrival": "P3", "routes_db": db.name}
     )
     cfg = load_config(cfg_path)
-    routes, _ = read_routes(cfg.routes_db, cfg.autonomy)
+    routes = read_routes(cfg.routes_db, cfg.autonomy)
     assert encounters(routes, cfg, load_empire(TRIANGLE / "empire.json")) == 0
 
 

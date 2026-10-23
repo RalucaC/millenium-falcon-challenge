@@ -78,7 +78,8 @@ INPUT_DIR = BASE_DIR / "input"
 CONFIG_PATH = Path(os.environ.get("MILLENNIUM_FALCON_CONFIG", INPUT_DIR / "millennium-falcon.json"))
 
 # App database, built by `populate()` (manage.py init_odds) and only read by requests.
-APP_DB_PATH = BASE_DIR / "db.sqlite3"
+# ODDS_APP_DB overrides it (the performance suite builds one per dataset, see fixtures/performance/).
+APP_DB_PATH = Path(os.environ.get("ODDS_APP_DB", BASE_DIR / "db.sqlite3"))
 
 # Soft cap on the number of stored paths.
 ODDS_MAX_PATHS = int(os.environ.get("ODDS_MAX_PATHS", "10000"))
@@ -90,6 +91,7 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {
         "odds": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "odds_core": {"handlers": ["console"], "level": "INFO", "propagate": False},  # skipped ROUTES rows
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

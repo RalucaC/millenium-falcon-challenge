@@ -1,7 +1,11 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+import odds_core
 from odds_core.cli import main
 
 from .conftest import EXAMPLES, write_db, write_json
@@ -35,14 +39,17 @@ def test_routes_db_problems_belong_to_the_config(capsys: pytest.CaptureFixture[s
     assert f"{config}: ROUTES row 1.TRAVEL_TIME: must be a positive integer" in capsys.readouterr().err
 
 
-def test_warnings_go_to_stderr(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+def test_warnings_go_to_stderr(tmp_path: Path) -> None:
+    # A real process: pytest's own logging handlers would otherwise keep the warning off stderr.
     write_db(tmp_path / "u.db", [("A", "B", 1), ("A", "A", 1)])
     config = write_json(tmp_path / "mf.json", {"autonomy": 1, "departure": "A", "arrival": "B", "routes_db": "u.db"})
     empire = write_json(tmp_path / "empire.json", {"countdown": 1, "bounty_hunters": []})
-    assert main([str(config), str(empire)]) == 0
-    out, err = capsys.readouterr()
-    assert out == "100\n"
-    assert err == "warning: skipped ROUTES row 2 (A -> A, 1 days): self-loop\n"
+    env = {**os.environ, "PYTHONPATH": str(Path(odds_core.__file__).parents[1])}
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "odds_core.cli", str(config), str(empire)], capture_output=True, text=True, env=env
+    )
+    assert (result.returncode, result.stdout) == (0, "100\n")
+    assert result.stderr == "skipped ROUTES row 2 (A -> A, 1 days): self-loop\n"
 
 
 def test_bad_usage_exits_2() -> None:

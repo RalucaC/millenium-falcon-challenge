@@ -100,18 +100,18 @@ def test_empire_accepts_hunters_after_the_countdown() -> None:
 # read_routes
 
 
-def test_routes_skipped_rows(tmp_path: Path) -> None:
+def test_routes_skipped_rows(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     db = write_db(
         tmp_path / "u.db",
         [("A", "B", 1), ("A", "A", 1), ("A", "C", 7), ("B", "A", 1), ("A", "B", 1), ("A", "B", 2)],
     )
-    routes, skipped = read_routes(db, autonomy=6)
+    routes = read_routes(db, autonomy=6)
     assert routes == [Route("A", "B", 1), Route("A", "B", 2)]  # parallel routes with different times are kept
-    assert [(item.row, item.reason) for item in skipped] == [
-        (2, "self-loop"),
-        (3, "travel time 7 is greater than autonomy 6"),
-        (4, "duplicate of an earlier route"),
-        (5, "duplicate of an earlier route"),
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        ("WARNING", "skipped ROUTES row 2 (A -> A, 1 days): self-loop"),
+        ("WARNING", "skipped ROUTES row 3 (A -> C, 7 days): travel time 7 is greater than autonomy 6"),
+        ("WARNING", "skipped ROUTES row 4 (B -> A, 1 days): duplicate of an earlier route"),
+        ("WARNING", "skipped ROUTES row 5 (A -> B, 1 days): duplicate of an earlier route"),
     ]
 
 

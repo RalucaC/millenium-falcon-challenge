@@ -40,14 +40,9 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
 
     try:
         # routes_db is resolved relative to millennium-falcon.json, so its problems belong to that file.
-        routes, skipped = read_routes(config.routes_db, config.autonomy)
+        routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
-    for item in skipped:
-        _warn(
-            f"skipped ROUTES row {item.row} ({item.route.origin} -> {item.route.destination}, "
-            f"{item.route.travel_time} days): {item.reason}"
-        )
 
     paths, truncated = cheapest_paths(routes, config, DEFAULT_MAX_PATHS)
     if truncated:

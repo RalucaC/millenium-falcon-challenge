@@ -1,7 +1,7 @@
 from .config import load_config
 from .empire import MAX_BOUNTY_HUNTERS, MAX_COUNTDOWN, load_empire, parse_empire
 from .errors import InvalidInput
-from .models import BountyHunter, Config, Empire, Path, PlanetDay, Route, SkippedRoute, Stop
+from .models import BountyHunter, Config, Empire, Path, PlanetDay, Route, Stop
 from .odds import compute_odds
 from .pathfinder import build_neighbours, get_encounters
 from .routes_builder import DEFAULT_MAX_PATHS, cheapest_paths
@@ -18,7 +18,6 @@ __all__ = [
     "Path",
     "PlanetDay",
     "Route",
-    "SkippedRoute",
     "Stop",
     "build_neighbours",
     "cheapest_paths",

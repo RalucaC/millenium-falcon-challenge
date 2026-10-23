@@ -22,15 +22,6 @@ class Route:
 
 
 @dataclass(frozen=True, slots=True)
-class SkippedRoute:
-    """A `ROUTES` row that is valid but not used, with the reason (for the caller to log)."""
-
-    row: int
-    route: Route
-    reason: str
-
-
-@dataclass(frozen=True, slots=True)
 class Stop:
     """One stop of a path. `cost` is the travel time of the leg arriving here (0 for the first stop)."""
 

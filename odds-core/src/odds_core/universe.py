@@ -1,15 +1,18 @@
+import logging
 import sqlite3
 from pathlib import Path
 
 from .errors import InvalidInput
-from .models import Route, SkippedRoute
+from .models import Route
+
+logger = logging.getLogger(__name__)
 
 
-def read_routes(db_path: str | Path, autonomy: int) -> tuple[list[Route], list[SkippedRoute]]:
+def read_routes(db_path: str | Path, autonomy: int) -> list[Route]:
     """Reads `ROUTES` from a SQLite file, read-only, in row order.
 
     Invalid rows (empty planet; travel time not a positive integer) raise `InvalidInput`
-    naming every bad row. Valid rows that cannot be used are returned in `skipped`:
+    naming every bad row. Valid rows that cannot be used are skipped with a logged warning:
     self-loops, routes longer than `autonomy` (a jump cannot exceed a full tank) and
     duplicates (same planets in either order and same travel time as an earlier row,
     since routes are undirected; the first row is kept).
@@ -27,7 +30,6 @@ def read_routes(db_path: str | Path, autonomy: int) -> tuple[list[Route], list[S
         raise InvalidInput({"routes_db": f"cannot read ROUTES: {error}"}) from None
 
     routes: list[Route] = []
-    skipped: list[SkippedRoute] = []
     errors: dict[str, str] = {}
     seen: set[tuple[str, str, int]] = set()
 
@@ -37,23 +39,22 @@ def read_routes(db_path: str | Path, autonomy: int) -> tuple[list[Route], list[S
             errors.update(row_errors)
             continue
 
-        route = Route(origin, destination, travel_time)
-        if origin == destination:
-            skipped.append(SkippedRoute(row, route, "self-loop"))
-            continue
-        if travel_time > autonomy:
-            skipped.append(SkippedRoute(row, route, f"travel time {travel_time} is greater than autonomy {autonomy}"))
-            continue
         key = (*sorted((origin, destination)), travel_time)
-        if key in seen:
-            skipped.append(SkippedRoute(row, route, "duplicate of an earlier route"))
+        if origin == destination:
+            reason = "self-loop"
+        elif travel_time > autonomy:
+            reason = f"travel time {travel_time} is greater than autonomy {autonomy}"
+        elif key in seen:
+            reason = "duplicate of an earlier route"
+        else:
+            seen.add(key)
+            routes.append(Route(origin, destination, travel_time))
             continue
-        seen.add(key)
-        routes.append(route)
+        logger.warning("skipped ROUTES row %d (%s -> %s, %d days): %s", row, origin, destination, travel_time, reason)
 
     if errors:
         raise InvalidInput(errors)
-    return routes, skipped
+    return routes
 
 
 def _validate_row(row: int, origin: object, destination: object, travel_time: object) -> dict[str, str]:
