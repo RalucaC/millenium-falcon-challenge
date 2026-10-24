@@ -58,6 +58,7 @@ def get_encounters(
     hunters = {(hunter.planet, hunter.day) for hunter in empire.bounty_hunters if hunter.day <= countdown}
     # After the last hunter day no encounter can happen any more.
     last_hunter_day = max((day for _, day in hunters), default=-1)
+    # If the departure has hunters on day 0, it counts as an encounter.
     start_encounters = int((config.departure, 0) in hunters)
 
     # Phase 1: stored paths.

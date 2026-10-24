@@ -1,7 +1,7 @@
 """`give-me-the-odds` command line (plan C1).
 
 Prints the odds for `millennium-falcon.json` + `empire.json` on stdout and nothing else.
-Warnings (skipped routes, soft cap) and errors go to stderr. Exit codes: 0 success
+Errors go to stderr. Exit codes: 0 success
 (including odds 0), 1 invalid or missing input files, 2 bad usage (argparse).
 Everything stays in memory: the CLI never writes any file.
 """
@@ -17,7 +17,7 @@ from .errors import InvalidInput
 from .models import Config, Empire
 from .odds import compute_odds
 from .pathfinder import get_encounters
-from .routes_builder import DEFAULT_MAX_PATHS, cheapest_paths
+from .routes_builder import cheapest_paths
 from .universe import read_routes
 
 
@@ -44,9 +44,7 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
 
-    paths, truncated = cheapest_paths(routes, config)
-    if truncated:
-        _warn(f"soft cap reached: only the {DEFAULT_MAX_PATHS} cheapest paths are used before the full search")
+    paths = cheapest_paths(routes, config)
 
     k = get_encounters(config, paths, lambda: routes, empire)
     return compute_odds(k)
@@ -80,10 +78,6 @@ class _InputErrors(Exception):
     def __init__(self, problems: list[tuple[Path, InvalidInput]]):
         super().__init__("; ".join(f"{path}: {error}" for path, error in problems))
         self.problems = problems
-
-
-def _warn(message: str) -> None:
-    print(f"warning: {message}", file=sys.stderr)
 
 
 if __name__ == "__main__":

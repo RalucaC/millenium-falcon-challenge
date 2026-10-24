@@ -10,7 +10,7 @@ give-me-the-odds <millennium-falcon.json> <empire.json>
 
 - The first argument is the Millennium Falcon configuration, the second the Empire data. The two files may be in different folders.
 - `routes_db` in `millennium-falcon.json` is resolved relative to that JSON file, not to the current directory.
-- stdout gets only the odds in percent (e.g. `81`, `72.9`). Warnings (skipped routes) and errors go to stderr, one line per problem as `file: field: message`.
+- stdout gets only the odds in percent (e.g. `81`, `72.9`). Errors go to stderr, one line per problem as `file: field: message`.
 - Exit codes: `0` success (including odds `0`), `1` invalid or missing input files, `2` bad usage. `--help` shows the usage.
 - The CLI never writes any file.
 

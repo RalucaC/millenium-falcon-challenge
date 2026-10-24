@@ -8,12 +8,11 @@ from .pathfinder import build_neighbours, distances_to
 DEFAULT_MAX_PATHS = 10_000
 
 
-def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], bool]:
+def cheapest_paths(routes: list[Route], config: Config) -> list[Path]:
     """The `DEFAULT_MAX_PATHS` simple paths from departure to arrival with the lowest `base_days`.
 
     Paths are sorted by `(base_days, planet sequence, route row order)`: the `PATH_ID` order.
-    Routes are undirected and parallel routes give separate paths. Returns the paths and
-    `truncated`, true when the soft cap cut at least one path or partial path.
+    Routes are undirected and parallel routes give separate paths.
 
     The DFS keeps the best `DEFAULT_MAX_PATHS` complete paths in a max-heap ordered by the same key,
     so ties at the cutoff never depend on the exploration order. A partial path is dropped
@@ -24,7 +23,7 @@ def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], boo
     """
     autonomy, departure, arrival = config.autonomy, config.departure, config.arrival
     if departure == arrival:
-        return [_build_path((departure,), (), routes, autonomy)], False
+        return [_build_path((departure,), (), routes, autonomy)]
 
     neighbours: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
     for index, route in enumerate(routes):
@@ -36,7 +35,6 @@ def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], boo
     dist = distances_to(arrival, build_neighbours(routes))  # shortest travel days from every planet to arrival
 
     kept: list[_Kept] = []  # max-heap: the root is the worst kept path
-    truncated = False
 
     planets = [departure]
     route_ids: list[int] = []
@@ -70,15 +68,12 @@ def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], boo
             key = (day, (*planets, planet), (*route_ids, route_id))
             if len(kept) < DEFAULT_MAX_PATHS:
                 heapq.heappush(kept, _Kept(key))
-            else:
-                truncated = True
-                if key < kept[0].key:
-                    heapq.heapreplace(kept, _Kept(key))
+            elif key < kept[0].key:
+                heapq.heapreplace(kept, _Kept(key))
             continue
 
         # `>` and not `>=`: a path ending on the worst kept day can still win the tie-break.
         if len(kept) == DEFAULT_MAX_PATHS and day + dist[planet] > kept[0].key[0]:
-            truncated = True
             continue
 
         planets.append(planet)
@@ -89,9 +84,7 @@ def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], boo
         stack.append(iter(neighbours[planet]))
 
     keys = sorted(item.key for item in kept)
-    return [
-        _build_path(path_planets, path_routes, routes, autonomy) for _, path_planets, path_routes in keys
-    ], truncated
+    return [_build_path(path_planets, path_routes, routes, autonomy) for _, path_planets, path_routes in keys]
 
 
 @dataclass(frozen=True, slots=True)

@@ -36,8 +36,7 @@ def reference(routes: list[Route], cfg: Config) -> list[tuple[int, tuple[str, ..
 
 
 def test_challenge_paths(challenge_config: Config) -> None:
-    paths, truncated = cheapest_paths(CHALLENGE_ROUTES, challenge_config)
-    assert not truncated
+    paths = cheapest_paths(CHALLENGE_ROUTES, challenge_config)
     assert [(p.base_days, [s.planet for s in p.stops]) for p in paths] == [
         (8, ["Tatooine", "Hoth", "Endor"]),
         (9, ["Tatooine", "Dagobah", "Hoth", "Endor"]),
@@ -59,8 +58,7 @@ def test_soft_cap_keeps_the_cheapest() -> None:
     # and order of the intermediate planets: all 8,660 with up to 7 legs, then 1,340 of the 8-leg ones.
     planets = [f"P{i}" for i in range(9)]
     routes = [Route(a, b, 1) for i, a in enumerate(planets) for b in planets[i + 1 :]]
-    paths, truncated = cheapest_paths(routes, config(autonomy=10, departure="P0", arrival="P8"))
-    assert truncated
+    paths = cheapest_paths(routes, config(autonomy=10, departure="P0", arrival="P8"))
     assert len(paths) == DEFAULT_MAX_PATHS
     assert [p.base_days for p in paths] == sorted(p.base_days for p in paths)
     assert (paths[0].base_days, paths[-1].base_days) == (1, 8)
@@ -68,19 +66,18 @@ def test_soft_cap_keeps_the_cheapest() -> None:
 
 
 def test_routes_longer_than_autonomy_are_unusable(tmp_path: pathlib.Path) -> None:
-    paths, _ = cheapest_paths(filtered(tmp_path, CHALLENGE_ROUTES, 5), config(autonomy=5))
+    paths = cheapest_paths(filtered(tmp_path, CHALLENGE_ROUTES, 5), config(autonomy=5))
     assert [[s.planet for s in p.stops] for p in paths] == []  # every path starts with a 6-day route
 
 
 def test_departure_is_arrival() -> None:
-    paths, truncated = cheapest_paths(CHALLENGE_ROUTES, config(arrival="Tatooine"))
+    paths = cheapest_paths(CHALLENGE_ROUTES, config(arrival="Tatooine"))
     assert summary(paths) == [(0, ("Tatooine",), (0,))]
-    assert not truncated
 
 
 def test_parallel_routes_give_one_path_each() -> None:
     routes = [Route("A", "B", 2), Route("B", "A", 1)]
-    assert summary(cheapest_paths(routes, config(departure="A", arrival="B"))[0]) == [
+    assert summary(cheapest_paths(routes, config(departure="A", arrival="B"))) == [
         (1, ("A", "B"), (0, 1)),
         (2, ("A", "B"), (0, 2)),
     ]
@@ -92,7 +89,7 @@ def test_unreachable_arrival_is_fast() -> None:
     planets = [f"P{i}" for i in range(13)]
     routes = [Route(a, b, 1) for i, a in enumerate(planets) for b in planets[i + 1 :]] + [Route("X", "Y", 1)]
     start = time.perf_counter()
-    assert cheapest_paths(routes, config(autonomy=10, departure="P0", arrival="Y")) == ([], False)
+    assert cheapest_paths(routes, config(autonomy=10, departure="P0", arrival="Y")) == []
     assert time.perf_counter() - start < 2
 
 
@@ -107,4 +104,4 @@ def test_matches_full_enumeration(seed: int, tmp_path: pathlib.Path) -> None:
             routes.append(Route(a, b, rng.randint(1, 6)))
         cfg = config(autonomy=rng.randint(1, 6), departure="P0", arrival=rng.choice(planets))
         routes = filtered(tmp_path, routes, cfg.autonomy)
-        assert summary(cheapest_paths(routes, cfg)[0]) == reference(routes, cfg)
+        assert summary(cheapest_paths(routes, cfg)) == reference(routes, cfg)

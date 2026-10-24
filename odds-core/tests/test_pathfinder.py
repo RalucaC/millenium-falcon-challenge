@@ -26,7 +26,7 @@ from .conftest import CHALLENGE_ROUTES, EXAMPLES, TRIANGLE, config, filtered, wr
 
 
 def encounters(routes: list[Route], cfg: Config, empire: Empire) -> int | None:
-    paths, _ = cheapest_paths(routes, cfg)
+    paths = cheapest_paths(routes, cfg)
     return get_encounters(cfg, paths, lambda: routes, empire)
 
 
@@ -73,7 +73,7 @@ def test_triangle_loop_needs_phase_2() -> None:
     cfg = load_config(TRIANGLE / "millennium-falcon.json")
     routes = read_routes(cfg.routes_db, cfg.autonomy)
     hunters = load_empire(TRIANGLE / "empire.json")
-    paths, _ = cheapest_paths(routes, cfg)
+    paths = cheapest_paths(routes, cfg)
     assert get_encounters(cfg, paths, list, hunters) == 1  # phase 1 only (no routes for phase 2)
     assert encounters(routes, cfg, hunters) == 0
 
@@ -108,7 +108,7 @@ def test_countdown_below_fastest_path_is_unreachable() -> None:
 
 def test_stops_at_the_first_path_slower_than_the_countdown() -> None:
     # Review C3: paths come cheapest first, so nothing after a too-slow path is read.
-    paths, _ = cheapest_paths(CHALLENGE_ROUTES, config())
+    paths = cheapest_paths(CHALLENGE_ROUTES, config())
 
     def stream() -> Iterator[StoredPath]:
         yield from paths[:2]
@@ -121,7 +121,7 @@ def test_phase_2_skipped_when_phase_1_finds_zero() -> None:
     def no_graph() -> list[Route]:
         raise AssertionError("phase 2 ran")
 
-    paths, _ = cheapest_paths(CHALLENGE_ROUTES, config())
+    paths = cheapest_paths(CHALLENGE_ROUTES, config())
     assert get_encounters(config(), paths, no_graph, empire(10)) == 0
     assert get_encounters(config(), paths, no_graph, empire(7)) is None
 
