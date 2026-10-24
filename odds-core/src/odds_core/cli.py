@@ -24,10 +24,11 @@ from .universe import read_routes
 def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     """The odds for the two input files. Raises `_InputErrors` naming the file of each problem."""
     problems: list[tuple[Path, InvalidInput]] = []
-    config: Config | None = None
-    empire: Empire | None = None
+    config: Config
+    routes_db: Path
+    empire: Empire
     try:
-        config = load_config(config_path)
+        config, routes_db = load_config(config_path)
     except InvalidInput as error:
         problems.append((Path(config_path), error))
     # Both files are validated before any work, so every problem is reported at once.
@@ -35,12 +36,12 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
         empire = load_empire(empire_path)
     except InvalidInput as error:
         problems.append((Path(empire_path), error))
-    if config is None or empire is None:  # same as `if problems`, but mypy can follow it
+    if problems:
         raise _InputErrors(problems)
 
     try:
         # routes_db is resolved relative to millennium-falcon.json, so its problems belong to that file.
-        routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
+        routes = read_routes(routes_db, config.autonomy)  # logs the skipped rows
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
 

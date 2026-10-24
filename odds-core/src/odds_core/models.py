@@ -1,15 +1,13 @@
 from dataclasses import dataclass
-from pathlib import Path as FilePath
 
 
 @dataclass(frozen=True, slots=True)
 class Config:
-    """`millennium-falcon.json`, with `routes_db` resolved to an absolute file path."""
+    """`millennium-falcon.json` without `routes_db`: what the odds computation needs."""
 
     autonomy: int
     departure: str
     arrival: str
-    routes_db: FilePath
 
 
 @dataclass(frozen=True, slots=True)

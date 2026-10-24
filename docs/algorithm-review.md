@@ -52,7 +52,7 @@ Base-schedule days (`PATH_DAYS`, 18 rows):
 
 ### Part B: per request (`get_encounters`, then `compute_odds`)
 
-8. **Early exit.** If `countdown < min_total_days`, the answer is 0. The backend checks this before opening the app DB; in the CLI the `BASE_DAYS <= countdown` filter (step 10) leaves no path and gives the same result.
+8. **Early exit.** If `countdown < min_total_days`, the answer is 0. The backend checks this before reading any path (`min_total_days` comes from `load_meta()`, read at every request); in the CLI the `BASE_DAYS <= countdown` filter (step 10) leaves no path and gives the same result.
 9. **Index the hunters** as a set of `(planet, day)`, and compute `H` = the latest hunter day that is `<= countdown` (`-1` if there is none).
 10. **Shared move rules (both phases).** The ship starts at `(departure, day 0, full tank)`. The start costs 1 encounter if hunters are on the departure planet on day 0.
    - **Wait:** +1 day, fuel unchanged.

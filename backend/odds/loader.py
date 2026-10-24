@@ -1,18 +1,20 @@
 import hashlib
 import logging
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 from django.conf import settings
-from odds_core import cheapest_paths, load_config, read_routes
+from django.core.exceptions import ImproperlyConfigured
+from odds_core import InvalidInput, cheapest_paths, load_config, read_routes
 
 from .db import SCHEMA, TABLES, connect_write
-from .state import server_input_errors
 
 logger = logging.getLogger(__name__)
 
 
-def populate(config_path: Path | None = None, db_path: Path | None = None) -> int:
+def populate() -> int:
     """Builds the app database from the config and its routes database
 
     Reads `millennium-falcon.json` and `routes_db` (read-only), then drops and recreates
@@ -20,12 +22,12 @@ def populate(config_path: Path | None = None, db_path: Path | None = None) -> in
     readers never see a mix of old and new data, and a failure keeps the previous data.
     Raises `ImproperlyConfigured` if the config or the routes database is invalid.
     """
-    config_path = Path(config_path or settings.CONFIG_PATH)
-    db_path = Path(db_path or settings.APP_DB_PATH)
+    config_path = Path(settings.CONFIG_PATH)
+    db_path = Path(settings.APP_DB_PATH)
 
-    with server_input_errors(config_path):
-        config = load_config(config_path)
-        routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
+    with _server_input_errors(config_path):
+        config, routes_db = load_config(config_path)
+        routes = read_routes(routes_db, config.autonomy)  # logs the skipped rows
 
     paths = cheapest_paths(routes, config)
     if not paths:
@@ -74,7 +76,7 @@ def populate(config_path: Path | None = None, db_path: Path | None = None) -> in
                     config.autonomy,
                     config.departure,
                     config.arrival,
-                    _sha256(config.routes_db),
+                    _sha256(routes_db),
                     datetime.now(UTC).isoformat(timespec="seconds"),
                 ),
             )
@@ -93,6 +95,15 @@ def populate(config_path: Path | None = None, db_path: Path | None = None) -> in
         paths[0].base_days if paths else None,
     )
     return len(routes)
+
+
+@contextmanager
+def _server_input_errors(config_path: Path) -> Generator[None, None, None]:
+    """Turns `InvalidInput` from the server inputs into `ImproperlyConfigured`: the server must not start."""
+    try:
+        yield
+    except InvalidInput as error:
+        raise ImproperlyConfigured(f"Invalid server input ({config_path}): {error}") from None
 
 
 def _sha256(path: Path) -> str:

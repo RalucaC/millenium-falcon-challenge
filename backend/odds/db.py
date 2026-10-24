@@ -4,10 +4,10 @@ from itertools import groupby
 from pathlib import Path
 
 from django.conf import settings
+from odds_core import Config, PlanetDay, Route, Stop
 
 # odds_core.Path is a flight path; `Path` stays pathlib.Path in the backend.
 from odds_core import Path as FlightPath
-from odds_core import PlanetDay, Route, Stop
 
 # Concurrent populate() calls (local dev with several workers) wait for each other instead of
 # failing with "database is locked"
@@ -49,6 +49,7 @@ CREATE TABLE PATH_DAYS (
 # Children first, so the drop order never matters for foreign keys.
 TABLES = ("PATH_DAYS", "PATH_STOPS", "PATHS", "ROUTES", "META")
 
+_META = "SELECT AUTONOMY, DEPARTURE, ARRIVAL, (SELECT MIN(BASE_DAYS) FROM PATHS) FROM META"
 _STOPS = """
     SELECT PATHS.PATH_ID, PATHS.BASE_DAYS, PATH_STOPS.PLANET, PATH_STOPS.COST
     FROM PATHS JOIN PATH_STOPS ON PATH_STOPS.PATH_ID = PATHS.PATH_ID
@@ -108,3 +109,16 @@ def load_routes() -> list[Route]:
         return [Route(origin, destination, travel_time) for origin, destination, travel_time in rows]
     finally:
         connection.close()
+
+
+def load_config() -> tuple[Config, int | None]:
+    """The config the app database was built from, and the fastest path's days (`None`: no path)."""
+    connection = connect_read(Path(settings.APP_DB_PATH))
+    try:
+        rows = connection.execute(_META).fetchall()
+    finally:
+        connection.close()
+    if len(rows) != 1:
+        raise sqlite3.DatabaseError(f"META has {len(rows)} rows instead of 1")
+    autonomy, departure, arrival, min_total_days = rows[0]
+    return Config(autonomy, departure, arrival), min_total_days

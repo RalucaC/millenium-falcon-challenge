@@ -5,8 +5,8 @@ from .errors import InvalidInput
 from .models import Config
 
 
-def load_config(path: str | Path) -> Config:
-    """Reads and validates `millennium-falcon.json`.
+def load_config(path: str | Path) -> tuple[Config, Path]:
+    """Reads and validates `millennium-falcon.json`: the config and the routes database path.
 
     `routes_db` is resolved relative to the JSON file's folder (unless absolute) and must exist.
     Raises `InvalidInput` with every problem found.
@@ -50,4 +50,4 @@ def load_config(path: str | Path) -> Config:
 
     if errors or db_path is None:  # db_path is None only when routes_db has an error
         raise InvalidInput(errors)
-    return Config(autonomy=data["autonomy"], departure=data["departure"], arrival=data["arrival"], routes_db=db_path)
+    return Config(autonomy=data["autonomy"], departure=data["departure"], arrival=data["arrival"]), db_path

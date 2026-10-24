@@ -20,9 +20,9 @@ from .conftest import EXAMPLES, write_db, write_json
 
 
 def test_config_resolves_routes_db_relative_to_the_json() -> None:
-    config = load_config(EXAMPLES / "millennium-falcon.json")
+    config, routes_db = load_config(EXAMPLES / "millennium-falcon.json")
     assert (config.autonomy, config.departure, config.arrival) == (6, "Tatooine", "Endor")
-    assert config.routes_db == (EXAMPLES / "universe.db").resolve()
+    assert routes_db == (EXAMPLES / "universe.db").resolve()
 
 
 def test_config_reports_every_problem(tmp_path: Path) -> None:

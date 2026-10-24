@@ -36,7 +36,7 @@ def write_json(path: Path, data: object) -> Path:
 
 
 def config(autonomy: int = 6, departure: str = "Tatooine", arrival: str = "Endor") -> Config:
-    return Config(autonomy=autonomy, departure=departure, arrival=arrival, routes_db=Path("unused.db"))
+    return Config(autonomy=autonomy, departure=departure, arrival=arrival)
 
 
 # The challenge graph (fixtures/examples/universe.db), autonomy 6.

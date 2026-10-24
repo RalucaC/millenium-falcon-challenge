@@ -5,7 +5,7 @@ from .errors import InvalidInput
 from .models import Route
 
 
-def read_routes(db_path: str | Path, autonomy: int) -> list[Route]:
+def read_routes(db_path: Path, autonomy: int) -> list[Route]:
     """Reads `ROUTES` from a SQLite file, read-only, in row order.
 
     The query drops self-loops and routes longer than `autonomy` (a jump cannot exceed a full
