@@ -88,7 +88,6 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {
         "odds": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "odds_core": {"handlers": ["console"], "level": "INFO", "propagate": False},  # skipped ROUTES rows
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

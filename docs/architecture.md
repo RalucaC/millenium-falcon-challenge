@@ -28,7 +28,7 @@ Encounter rule
 - the ship is on the departure planet on day 0: that counts as an encounter if bounty hunters are there on day 0
 
 At startup (once)
-- transform the routes into an undirected graph (travel time in days as the weight of each route); skip self-loops, duplicate routes (same planets in either order and same travel time; first one kept) and routes with travel time > autonomy, each with a warning; keep parallel routes with different travel times separate
+- transform the routes into an undirected graph (travel time in days as the weight of each route); skip self-loops, duplicate routes (same planets in either order and same travel time; first one kept) and routes with travel time > autonomy; keep parallel routes with different travel times separate
 - enumerate the simple paths (no planet twice) from departure to arrival; for each compute BASE_DAYS = jump days + one day per forced refuel (refuel only when the next jump does not fit)
 - keep the cheapest paths (soft cap, default 10,000) in the SQLite database; min_total_days = smallest BASE_DAYS
 - for each kept path, also store the days the ship is on a planet on its base schedule (table PATH_DAYS: day 0 on departure, every arrival day and every refuel day)

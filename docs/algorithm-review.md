@@ -11,15 +11,16 @@ Terms: a **route** is one row of `ROUTES` (a direct link between two planets); a
 Done by `populate()` on the server, in memory in the CLI.
 
 1. **Load the config** (`millennium-falcon.json`). `routes_db` is resolved relative to the JSON file.
-2. **Read `ROUTES`** from the source DB, read-only.
-3. Validate and filter out.
-ERROR on:
-   - Rows with a null or empty planet,
-   - `TRAVEL_TIME` that is null, not an integer or `<= 0`
-WARNING and skipped on:
+2. **Read `ROUTES`** from the source DB, read-only, with `WHERE ORIGIN <> DESTINATION AND TRAVEL_TIME <= autonomy`. Dropped by the query:
    - Self-loops (`ORIGIN == DESTINATION`).
-   - Duplicates: same planets (in either order) and same `TRAVEL_TIME` as an earlier row; the first row is kept.
    - Rows with `TRAVEL_TIME > autonomy`: no jump can be longer than a full tank.
+   - Rows where either comparison is not true, such as a NULL planet or a NULL or text `TRAVEL_TIME`.
+3. Validate and filter out the rows the query returns.
+ERROR on:
+   - Rows with an empty planet,
+   - `TRAVEL_TIME` that is not an integer or `<= 0`
+Skipped:
+   - Duplicates: same planets (in either order) and same `TRAVEL_TIME` as an earlier row; the first row is kept.
 4. **Build an undirected graph.** Each route can be flown both ways; the order of `ORIGIN` / `DESTINATION` in a row has no meaning. Parallel routes with different travel times stay separate and are never collapsed to the shortest one (a longer route can be better, because time in hyperspace meets no hunter).
 5. **Enumerate simple paths** (no planet visited twice) from departure to arrival with a DFS. For each one, compute `BASE_DAYS` by simulating the trip with a "refuel only when the next leg doesn't fit" rule:
    - start with a full tank;

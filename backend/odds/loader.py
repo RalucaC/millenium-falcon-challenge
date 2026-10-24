@@ -27,7 +27,7 @@ def populate(config_path: Path | None = None, db_path: Path | None = None) -> in
         config = load_config(config_path)
         routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
 
-    paths, _ = cheapest_paths(routes, config)
+    paths = cheapest_paths(routes, config)
     if not paths:
         logger.warning("No path from %s to %s: every request will return 0", config.departure, config.arrival)
 
