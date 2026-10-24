@@ -7,7 +7,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .repository import open_reader
+from .db import load_paths, load_routes
 from .state import check_health, get_universe
 
 logger = logging.getLogger(__name__)
@@ -22,14 +22,12 @@ class OddsView(APIView):
             return Response({"errors": error.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         universe = get_universe()
-        # Early exit without touching the database: even the fastest path is too slow. Exact, because
-        # the cheapest path is always stored (the soft cap only drops slower ones).
+        # Early exit when even the fastest path is too slow
         if universe.min_total_days is None or empire.countdown < universe.min_total_days:
             return Response({"odds": compute_odds(None)})
 
-        with open_reader() as reader:
-            # Fewest bounty hunter encounters on any plan that arrives in time (None: none does).
-            encounters = get_encounters(universe.config, reader.paths(empire.countdown), reader.load_neighbours, empire)
+        # Fewest bounty hunter encounters on any plan that arrives in time (None: none does).
+        encounters = get_encounters(universe.config, load_paths(empire.countdown), load_routes, empire)
         return Response({"odds": compute_odds(encounters)})
 
 

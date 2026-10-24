@@ -59,7 +59,7 @@ def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], boo
         planet, travel_time, route_id = step
         if planet in on_path or planet not in dist:
             continue
-        day, fuel = days[-1], fuels[-1] # take the last elements for day and fuel
+        day, fuel = days[-1], fuels[-1]  # take the last elements for day and fuel
         if travel_time > fuel:  # refuel only when the next leg does not fit
             day += 1
             fuel = autonomy

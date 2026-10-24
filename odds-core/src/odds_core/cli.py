@@ -16,7 +16,7 @@ from .empire import load_empire
 from .errors import InvalidInput
 from .models import Config, Empire
 from .odds import compute_odds
-from .pathfinder import build_neighbours, get_encounters
+from .pathfinder import get_encounters
 from .routes_builder import DEFAULT_MAX_PATHS, cheapest_paths
 from .universe import read_routes
 
@@ -48,7 +48,7 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     if truncated:
         _warn(f"soft cap reached: only the {DEFAULT_MAX_PATHS} cheapest paths are used before the full search")
 
-    k = get_encounters(config, paths, lambda: build_neighbours(routes), empire)
+    k = get_encounters(config, paths, lambda: routes, empire)
     return compute_odds(k)
 
 

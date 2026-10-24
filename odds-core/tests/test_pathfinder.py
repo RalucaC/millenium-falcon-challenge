@@ -21,14 +21,13 @@ from odds_core import (
     read_routes,
 )
 from odds_core.models import Path as StoredPath
-from odds_core.pathfinder import Neighbours
 
 from .conftest import CHALLENGE_ROUTES, EXAMPLES, TRIANGLE, config, filtered, write_db, write_json
 
 
 def encounters(routes: list[Route], cfg: Config, empire: Empire) -> int | None:
     paths, _ = cheapest_paths(routes, cfg)
-    return get_encounters(cfg, paths, lambda: build_neighbours(routes), empire)
+    return get_encounters(cfg, paths, lambda: routes, empire)
 
 
 def reference(routes: list[Route], cfg: Config, empire: Empire) -> int | None:
@@ -75,7 +74,7 @@ def test_triangle_loop_needs_phase_2() -> None:
     routes = read_routes(cfg.routes_db, cfg.autonomy)
     hunters = load_empire(TRIANGLE / "empire.json")
     paths, _ = cheapest_paths(routes, cfg)
-    assert get_encounters(cfg, paths, dict, hunters) == 1  # phase 1 only (empty graph for phase 2)
+    assert get_encounters(cfg, paths, list, hunters) == 1  # phase 1 only (no routes for phase 2)
     assert encounters(routes, cfg, hunters) == 0
 
 
@@ -115,11 +114,11 @@ def test_stops_at_the_first_path_slower_than_the_countdown() -> None:
         yield from paths[:2]
         raise AssertionError("read past the countdown")
 
-    assert get_encounters(config(), stream(), lambda: build_neighbours(CHALLENGE_ROUTES), empire(8, ("Hoth", 6))) == 1
+    assert get_encounters(config(), stream(), lambda: CHALLENGE_ROUTES, empire(8, ("Hoth", 6))) == 1
 
 
 def test_phase_2_skipped_when_phase_1_finds_zero() -> None:
-    def no_graph() -> Neighbours:
+    def no_graph() -> list[Route]:
         raise AssertionError("phase 2 ran")
 
     paths, _ = cheapest_paths(CHALLENGE_ROUTES, config())

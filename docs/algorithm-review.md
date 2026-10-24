@@ -67,7 +67,7 @@ Base-schedule days (`PATH_DAYS`, 18 rows):
     - Any state at day `>= H` is final: no more encounters can happen, and the `rem` check guarantees it can still finish.
     - `k1` = the minimum encounter count over all paths.
     - If `k1 = 0`, return 100 (stop reading paths). If no path fits the countdown, return `None` (unreachable, odds 0): any walk that arrives in time contains a simple path that is at least as fast, so phase 2 cannot help.
-12. **Phase 2 (full graph, only when `k1 > 0`; it can only improve on phase 1).** The neighbour list is loaded only now (`load_neighbours()`): each `ROUTES` row adds two entries, `ORIGIN → (DESTINATION, t)` and `DESTINATION → (ORIGIN, t)`. A Dijkstra search over `(planet, day, fuel)` with priority `(encounters, day)`. Jumps can go to any neighbour, so detours, loops and parallel routes are all covered.
+12. **Phase 2 (full graph, only when `k1 > 0`; it can only improve on phase 1).** The routes are loaded only now (`load_routes()`) and turned into a neighbour list (`build_neighbours`): each `ROUTES` row adds two entries, `ORIGIN → (DESTINATION, t)` and `DESTINATION → (ORIGIN, t)`. A Dijkstra search over `(planet, day, fuel)` with priority `(encounters, day)`. Jumps can go to any neighbour, so detours, loops and parallel routes are all covered.
     - States with `encounters >= k1` are never pushed: they can't beat phase 1.
     - States with `day + dist[planet] > countdown` are never pushed. `dist` is the shortest travel time to the arrival ignoring fuel (one Dijkstra from the arrival over the same two-way neighbour list), so it never cuts a state that could still finish.
     - After day `H`, the state key drops the day (earliest day kept per `(planet, fuel, encounters)`) and no waits are generated.

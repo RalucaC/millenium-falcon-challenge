@@ -22,11 +22,13 @@ Neighbours = Mapping[str, Sequence[tuple[str, int]]]
 
 _INFINITY = float("inf")
 
+
 def build_neighbours(routes: Iterable[Route]) -> dict[str, list[tuple[str, int]]]:
     """Building graphs structure
     Input:
-        routes = [Route('Tatooine', 'Dagobah', 6), Route('Dagobah', 'Endor', 4), Route('Dagobah', 'Hoth', 1), Route('Endor', 'Hoth', 1), Route('Hoth', 'Tatooine', 6)]
-     
+        routes = [Route('Tatooine', 'Dagobah', 6), Route('Dagobah', 'Endor', 4), Route('Dagobah', 'Hoth', 1),
+                  Route('Endor', 'Hoth', 1), Route('Hoth', 'Tatooine', 6)]
+
     Output:
        Tatooine [('Dagobah', 6), ('Hoth', 6)]
        Dagobah  [('Tatooine', 6), ('Endor', 4), ('Hoth', 1)]
@@ -43,14 +45,14 @@ def build_neighbours(routes: Iterable[Route]) -> dict[str, list[tuple[str, int]]
 def get_encounters(
     config: Config,
     paths: Iterable[Path],
-    load_neighbours: Callable[[], Neighbours],
+    load_routes: Callable[[], list[Route]],
     empire: Empire,
 ) -> int | None:
     """The minimal number of encounters `k` on any way to reach the arrival within the countdown.
 
     `paths` are the stored simple paths and must come cheapest first (by `base_days`). They may
     be streamed: reading stops at the first path slower than the countdown or with 0 encounters.
-    `load_neighbours` is called only if phase 2 runs. Returns `None` when the arrival cannot be reached in time.
+    `load_routes` is called only if phase 2 runs. Returns `None` when the arrival cannot be reached in time.
     """
     countdown = empire.countdown
     hunters = {(hunter.planet, hunter.day) for hunter in empire.bounty_hunters if hunter.day <= countdown}
@@ -82,7 +84,8 @@ def get_encounters(
         return k1  # nothing can do better than the start itself
 
     # Phase 2: whole graph, only for fewer than k1 encounters.
-    k2 = _best_on_graph(config, load_neighbours(), countdown, hunters, last_hunter_day, start_encounters, k1)
+    neighbours = build_neighbours(load_routes())
+    k2 = _best_on_graph(config, neighbours, countdown, hunters, last_hunter_day, start_encounters, k1)
     return k1 if k2 is None else k2
 
 
@@ -230,21 +233,20 @@ def _best_on_graph(
     return None
 
 
-
 def distances_to(target: str, neighbours: Neighbours) -> dict[str, int]:
     """
-    Dijkstra giving the shortest travel days from every planet to `target` 
-    Input: 
+    Dijkstra giving the shortest travel days from every planet to `target`
+    Input:
     neighbours = {
-       'Tatooine': [('Dagobah', 6), ('Hoth', 6)], 
-       'Dagobah': [('Tatooine', 6), ('Endor', 4), ('Hoth', 1)], 
-       'Endor': [('Dagobah', 4), ('Hoth', 1)], 
+       'Tatooine': [('Dagobah', 6), ('Hoth', 6)],
+       'Dagobah': [('Tatooine', 6), ('Endor', 4), ('Hoth', 1)],
+       'Endor': [('Dagobah', 4), ('Hoth', 1)],
        'Hoth': [('Dagobah', 1), ('Endor', 1), ('Tatooine', 6)]}
     target = 'Endor'
-    
+
     Output:
        {'Tatooine': 7, 'Dagobah': 2, 'Hoth': 1, 'Endor': 0}"""
-    
+
     dist = {target: 0}
     queue = [(0, target)]
     while queue:
