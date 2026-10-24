@@ -47,6 +47,9 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
 
     paths = cheapest_paths(routes, config)
 
+    # Filter out the paths that are too slow for the countdown
+    paths = [path for path in paths if path.base_days <= empire.countdown]
+
     k = get_encounters(config, paths, lambda: routes, empire)
     return compute_odds(k)
 

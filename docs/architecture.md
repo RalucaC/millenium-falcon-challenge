@@ -39,7 +39,7 @@ Per request
   - jump to a neighbour with travel time t, if t <= fuel: new state (neighbour, day + t, fuel - t)
   - refuel, if fuel < autonomy: new state (planet, day + 1, autonomy)
   - wait: new state (planet, day + 1, fuel). This lets the ship dodge bounty hunters by arriving or staying on a planet on a different day
-- phase 1 (fast): for each stored path, cheapest first, count the encounters of its base schedule from PATH_DAYS (if 0: odds = 100, stop); this count is an upper bound. Then find the fewest encounters along that path with waits and refuels (forward search over (position, day, fuel), keeping only states that can still reach the arrival in time). k1 = the minimum over all paths. If k1 = 0, odds = 100 and phase 2 is skipped
+- phase 1 (fast): for each stored path, cheapest first, count the encounters of its base schedule from PATH_DAYS (if 0: odds = 100, stop); this count is an upper bound. k1 = the minimum over all paths. Waits and early refuels are left to phase 2 (see `docs/phase-1-decision.md`). If k1 = 0, odds = 100 and phase 2 is skipped
 - phase 2 (only if k1 > 0): Dijkstra on the time-expanded state graph (planet, day, fuel) over the whole graph, so detours and loops are covered. Priority queue ordered by (encounters, day); never push a state with encounters >= k1 or one that can no longer reach the arrival in time; stop at the first popped state on the arrival (k2). If none is found, phase 1 was already optimal
 - after the last bounty hunter day no encounter can happen, so the search after that day only checks that the arrival can be reached in time (the work does not grow with countdown)
 - k = min(k1, k2); odds = 100 * 0.9^k (probability of success)

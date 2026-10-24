@@ -63,10 +63,8 @@ Base-schedule days (`PATH_DAYS`, 18 rows):
    - Each move ends on a new day, so the arrival day is counted by the move that brings the ship there, and a wait or refuel only adds the next day.
 11. **Phase 1 (stored paths, fast).** Paths are streamed from the DB, cheapest first (`BASE_DAYS <= countdown` only), with their `PATH_STOPS` and `PATH_DAYS`. For each path:
     - **Base-schedule count:** count the `PATH_DAYS` rows whose `(PLANET, DAY)` is a hunter cell. The base schedule fits the countdown, so it is a real plan and the count is an upper bound for this path. If it is 0, return 100 (no search). Otherwise `k1 = min(k1, count)`.
-    - **Search:** a dynamic program runs forward over `(position, day, fuel)`, where the only jump allowed is to the path's next stop; states with `encounters >= k1` are dropped. It can beat the count with waits or an earlier refuel (example 4: count 1 on path 2, the search finds 0 with one wait on Dagobah).
-    - A state is pruned if `day + rem[position][fuel] > countdown`, where `rem` is the fastest way to finish the path from that stop with that fuel (same lazy-refuel simulation as `BASE_DAYS`).
-    - Any state at day `>= H` is final: no more encounters can happen, and the `rem` check guarantees it can still finish.
-    - `k1` = the minimum encounter count over all paths.
+    - No waits or early refuels are tried here: phase 2 covers them (see `docs/phase-1-decision.md`).
+    - `k1` = the minimum base-schedule count over all paths.
     - If `k1 = 0`, return 100 (stop reading paths). If no path fits the countdown, return `None` (unreachable, odds 0): any walk that arrives in time contains a simple path that is at least as fast, so phase 2 cannot help.
 12. **Phase 2 (full graph, only when `k1 > 0`; it can only improve on phase 1).** The routes are loaded only now (`load_routes()`) and turned into a neighbour list (`build_neighbours`): each `ROUTES` row adds two entries, `ORIGIN → (DESTINATION, t)` and `DESTINATION → (ORIGIN, t)`. A Dijkstra search over `(planet, day, fuel)` with priority `(encounters, day)`. Jumps can go to any neighbour, so detours, loops and parallel routes are all covered.
     - States with `encounters >= k1` are never pushed: they can't beat phase 1.
@@ -81,7 +79,7 @@ Base-schedule days (`PATH_DAYS`, 18 rows):
 
 ### Cost
 
-The work depends on the last hunter day `H`, not on `countdown`: phase 1 is `stops × (H + 1) × (autonomy + 1)` per path; phase 2 is at most `planets × (H + 1) × (autonomy + 1)` states up to day `H`, plus at most `planets × (autonomy + 1) × k1` after it.
+The work depends on the last hunter day `H`, not on `countdown`: phase 1 is one hunter lookup per `PATH_DAYS` row; phase 2 is at most `planets × (H + 1) × (autonomy + 1)` states up to day `H`, plus at most `planets × (autonomy + 1) × k1` after it.
 
 ### Checks
 
@@ -92,7 +90,7 @@ The work depends on the last hunter day `H`, not on `countdown`: phase 1 is `sto
 | 1 | 7 | none (`min_total_days` is 8) | n/a | 0 |
 | 2 | 8 | path 1: Hoth day 6 (hunter), refuel day 7 (hunter), Endor day 8 | 2 | 81 |
 | 3 | 9 | path 2: Dagobah day 6, refuel 7, Hoth day 8 (hunter), Endor day 9 | 1 | 90 |
-| 4 | 10 | path 2 + one wait: Dagobah 6, refuel 7, wait 8, Hoth 9, Endor 10 | 0 | 100 |
+| 4 | 10 | phase 1: path 2's base schedule, 1 encounter; phase 2 finds a plan with waits, e.g. wait on Tatooine 1, Dagobah 7, refuel 8, Hoth 9, Endor 10 | 0 | 100 |
 
 - `fixtures/triangle_loop/`: phase 1 gives `k1 = 1` (90), phase 2 finds the loop P0 → X → Y → Z → X → P3 with 0 encounters (100). Checked by hand.
 - Rounding numbers checked with Python: k = 95 gives `0.004498`; `0.9^k` underflows to 0 first at k = 7073.

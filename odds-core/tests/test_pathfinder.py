@@ -126,6 +126,15 @@ def test_phase_2_skipped_when_phase_1_finds_zero() -> None:
     assert get_encounters(config(), paths, no_graph, empire(7)) is None
 
 
+def test_waits_are_found_by_phase_2() -> None:
+    # Example 4: phase 1 counts only the base schedules (best: path 2, Hoth on day 8, 1 encounter).
+    # Waiting one day on Tatooine avoids the hunters; only phase 2 tries waits.
+    paths = cheapest_paths(CHALLENGE_ROUTES, config())
+    hunters = empire(10, ("Hoth", 6), ("Hoth", 7), ("Hoth", 8))
+    assert get_encounters(config(), paths, list, hunters) == 1  # phase 1 only (no routes for phase 2)
+    assert get_encounters(config(), paths, lambda: CHALLENGE_ROUTES, hunters) == 0
+
+
 def test_long_countdown_after_the_last_hunter_is_fast() -> None:
     start = time.perf_counter()
     assert encounters(CHALLENGE_ROUTES, config(), empire(100_000, ("Hoth", 6), ("Hoth", 7), ("Hoth", 8))) == 0
