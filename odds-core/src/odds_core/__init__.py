@@ -1,4 +1,4 @@
-from .config import load_config
+from .config import load_config, parse_config
 from .empire import MAX_BOUNTY_HUNTERS, MAX_COUNTDOWN, load_empire, parse_empire
 from .errors import InvalidInput
 from .models import BountyHunter, Config, Empire, Path, PlanetDay, Route, Stop
@@ -25,6 +25,7 @@ __all__ = [
     "get_encounters",
     "load_config",
     "load_empire",
+    "parse_config",
     "parse_empire",
     "read_routes",
 ]

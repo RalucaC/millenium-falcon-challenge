@@ -54,7 +54,7 @@ odds-core/
 
 | Function | Used by | Purpose |
 |---|---|---|
-| `load_config(path) -> (Config, Path)` | backend, CLI | parse and validate `millennium-falcon.json`; returns the `Config` (autonomy, departure, arrival) and `routes_db` resolved relative to the JSON file |
+| `load_config(path)` / `parse_config(dict, folder) -> (Config, Path)` | backend `populate()`, CLI | validate `autonomy`, `departure`, `arrival` and `routes_db` the same way as the Empire data (`InvalidInput` with all problems); returns the `Config` (autonomy, departure, arrival) and `routes_db` resolved relative to the JSON file's folder |
 | `load_empire(path)` / `parse_empire(dict) -> Empire` | CLI / backend | validate `countdown` and `bounty_hunters` with the input limits below; raises `InvalidInput` carrying a dict `{field path: message}` with **all** problems found (e.g. `{"bounty_hunters[1].day": "must be an integer"}`); the API returns that dict as is, the CLI prints each entry on stderr |
 | `read_routes(db_path, autonomy) -> routes` | backend `populate()`, CLI | read-only read of `ROUTES` with `WHERE ORIGIN <> DESTINATION AND TRAVEL_TIME <= autonomy` (self-loops, over-long rows and rows where a comparison is not true, e.g. NULL values, are dropped); invalid rows left raise; duplicate rows (same planets in either order and same `TRAVEL_TIME` as an earlier row) are skipped. Nothing is logged for dropped or skipped rows |
 | `cheapest_paths(routes, config) -> list[Path]` | backend `populate()`, CLI | the `DEFAULT_MAX_PATHS` simple paths with the lowest `BASE_DAYS` (soft cap, see B2), sorted in `PATH_ID` order, each with its stops and its base-schedule days (B3 `PATH_DAYS`) |

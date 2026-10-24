@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ._json import is_json_int, read_json
+from ._json import check_integer, check_text, read_json
 from .errors import InvalidInput
 from .models import BountyHunter, Empire
 
@@ -26,7 +26,7 @@ def parse_empire(data: object) -> Empire:
         raise InvalidInput({"": "must be a JSON object"})
 
     errors: dict[str, str] = {}
-    _check_integer(data, "countdown", "countdown", 0, MAX_COUNTDOWN, errors)
+    check_integer(data, "countdown", "countdown", 0, MAX_COUNTDOWN, errors)
 
     hunters = data.get("bounty_hunters")
     if "bounty_hunters" not in data:
@@ -41,14 +41,8 @@ def parse_empire(data: object) -> Empire:
             if not isinstance(hunter, dict):
                 errors[path] = "must be an object"
                 continue
-            planet = hunter.get("planet")
-            if "planet" not in hunter:
-                errors[f"{path}.planet"] = "is required"
-            elif not isinstance(planet, str):
-                errors[f"{path}.planet"] = "must be a string"
-            elif not planet.strip():
-                errors[f"{path}.planet"] = "must not be empty"
-            _check_integer(hunter, "day", f"{path}.day", 0, None, errors)
+            check_text(hunter, "planet", f"{path}.planet", errors)
+            check_integer(hunter, "day", f"{path}.day", 0, None, errors)
 
     if errors:
         raise InvalidInput(errors)
@@ -56,18 +50,3 @@ def parse_empire(data: object) -> Empire:
         countdown=data["countdown"],
         bounty_hunters=tuple(BountyHunter(h["planet"], h["day"]) for h in data["bounty_hunters"]),
     )
-
-
-def _check_integer(
-    obj: dict[str, object], key: str, path: str, minimum: int, maximum: int | None, errors: dict[str, str]
-) -> None:
-    if key not in obj:
-        errors[path] = "is required"
-        return
-    value = obj[key]
-    if not is_json_int(value):
-        errors[path] = "must be an integer"
-    elif value < minimum:
-        errors[path] = f"must be at least {minimum}"
-    elif maximum is not None and value > maximum:
-        errors[path] = f"must be at most {maximum}"

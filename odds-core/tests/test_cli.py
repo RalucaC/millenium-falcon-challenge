@@ -23,7 +23,7 @@ def test_invalid_inputs_are_all_reported(capsys: pytest.CaptureFixture[str], tmp
     assert main([str(config), str(empire)]) == 1
     out, err = capsys.readouterr()
     assert out == ""
-    assert f"{config}: autonomy: must be greater than 0" in err
+    assert f"{config}: autonomy: must be at least 1" in err
     assert f"{empire}: invalid JSON" in err
     assert "Traceback" not in err
 
