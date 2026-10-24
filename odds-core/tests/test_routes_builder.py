@@ -1,19 +1,20 @@
+import pathlib
 import random
 import time
 
 import pytest
 
-from odds_core import Config, Path, PlanetDay, Route, cheapest_paths
+from odds_core import DEFAULT_MAX_PATHS, Config, Path, PlanetDay, Route, cheapest_paths
 
-from .conftest import CHALLENGE_ROUTES, config
+from .conftest import CHALLENGE_ROUTES, config, filtered
 
 
 def summary(paths: list[Path]) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
     return [(p.base_days, tuple(s.planet for s in p.stops), tuple(s.cost for s in p.stops)) for p in paths]
 
 
-def reference(routes: list[Route], cfg: Config, max_paths: int) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
-    """Every simple path, sorted by the `PATH_ID` key, then cut: what the pruned DFS must return."""
+def reference(routes: list[Route], cfg: Config) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
+    """Every simple path, sorted by the `PATH_ID` key: what the pruned DFS must return."""
     usable = [(i, r) for i, r in enumerate(routes) if r.origin != r.destination and r.travel_time <= cfg.autonomy]
     found = []
 
@@ -31,7 +32,7 @@ def reference(routes: list[Route], cfg: Config, max_paths: int) -> list[tuple[in
         return [(0, (cfg.departure,), (0,))]
     visit([cfg.departure], [], 0, cfg.autonomy)
     found.sort()
-    return [(d, p, (0, *(routes[i].travel_time for i in ids))) for d, p, ids in found[:max_paths]]
+    return [(d, p, (0, *(routes[i].travel_time for i in ids))) for d, p, ids in found]
 
 
 def test_challenge_paths(challenge_config: Config) -> None:
@@ -53,14 +54,21 @@ def test_challenge_paths(challenge_config: Config) -> None:
     assert sum(len(p.days) for p in paths) == 18
 
 
-def test_soft_cap_keeps_the_cheapest(challenge_config: Config) -> None:
-    paths, truncated = cheapest_paths(CHALLENGE_ROUTES, challenge_config, max_paths=1)
+def test_soft_cap_keeps_the_cheapest() -> None:
+    # A complete graph of 9 planets has 13,700 simple paths from P0 to P8, one per number of legs
+    # and order of the intermediate planets: all 8,660 with up to 7 legs, then 1,340 of the 8-leg ones.
+    planets = [f"P{i}" for i in range(9)]
+    routes = [Route(a, b, 1) for i, a in enumerate(planets) for b in planets[i + 1 :]]
+    paths, truncated = cheapest_paths(routes, config(autonomy=10, departure="P0", arrival="P8"))
     assert truncated
-    assert [p.base_days for p in paths] == [8]
+    assert len(paths) == DEFAULT_MAX_PATHS
+    assert [p.base_days for p in paths] == sorted(p.base_days for p in paths)
+    assert (paths[0].base_days, paths[-1].base_days) == (1, 8)
+    assert sum(p.base_days == 8 for p in paths) == 1_340
 
 
-def test_routes_longer_than_autonomy_are_unusable() -> None:
-    paths, _ = cheapest_paths(CHALLENGE_ROUTES, config(autonomy=5))
+def test_routes_longer_than_autonomy_are_unusable(tmp_path: pathlib.Path) -> None:
+    paths, _ = cheapest_paths(filtered(tmp_path, CHALLENGE_ROUTES, 5), config(autonomy=5))
     assert [[s.planet for s in p.stops] for p in paths] == []  # every path starts with a 6-day route
 
 
@@ -88,16 +96,8 @@ def test_unreachable_arrival_is_fast() -> None:
     assert time.perf_counter() - start < 2
 
 
-def test_tie_at_the_cutoff_does_not_depend_on_route_order() -> None:
-    # Two 2-day paths A-B-D and A-C-D tie: the smaller planet sequence wins with max_paths = 1.
-    routes = [Route("A", "C", 1), Route("C", "D", 1), Route("A", "B", 1), Route("B", "D", 1)]
-    for order in (routes, routes[::-1]):
-        paths, _ = cheapest_paths(order, config(departure="A", arrival="D"), max_paths=1)
-        assert [s.planet for s in paths[0].stops] == ["A", "B", "D"]
-
-
 @pytest.mark.parametrize("seed", range(5))
-def test_matches_full_enumeration(seed: int) -> None:
+def test_matches_full_enumeration(seed: int, tmp_path: pathlib.Path) -> None:
     rng = random.Random(seed)
     for _ in range(300):
         planets = [f"P{i}" for i in range(rng.randint(2, 7))] + ["Z"]
@@ -106,5 +106,5 @@ def test_matches_full_enumeration(seed: int) -> None:
             a, b = rng.sample(planets, 2)
             routes.append(Route(a, b, rng.randint(1, 6)))
         cfg = config(autonomy=rng.randint(1, 6), departure="P0", arrival=rng.choice(planets))
-        for max_paths in (1, 2, 3, 10_000):
-            assert summary(cheapest_paths(routes, cfg, max_paths)[0]) == reference(routes, cfg, max_paths)
+        routes = filtered(tmp_path, routes, cfg.autonomy)
+        assert summary(cheapest_paths(routes, cfg)[0]) == reference(routes, cfg)

@@ -23,11 +23,11 @@ from odds_core import (
 from odds_core.models import Path as StoredPath
 from odds_core.pathfinder import Neighbours
 
-from .conftest import CHALLENGE_ROUTES, EXAMPLES, TRIANGLE, config, write_db, write_json
+from .conftest import CHALLENGE_ROUTES, EXAMPLES, TRIANGLE, config, filtered, write_db, write_json
 
 
-def encounters(routes: list[Route], cfg: Config, empire: Empire, max_paths: int = 10_000) -> int | None:
-    paths, _ = cheapest_paths(routes, cfg, max_paths)
+def encounters(routes: list[Route], cfg: Config, empire: Empire) -> int | None:
+    paths, _ = cheapest_paths(routes, cfg)
     return get_encounters(cfg, paths, lambda: build_neighbours(routes), empire)
 
 
@@ -63,12 +63,11 @@ def empire(countdown: int, *hunters: tuple[str, int]) -> Empire:
 
 
 @pytest.mark.parametrize("example", ["example1", "example2", "example3", "example4"])
-@pytest.mark.parametrize("max_paths", [1, 10_000])
-def test_challenge_examples(example: str, max_paths: int) -> None:
+def test_challenge_examples(example: str) -> None:
     cfg = load_config(EXAMPLES / "millennium-falcon.json")
     routes = read_routes(cfg.routes_db, cfg.autonomy)
     expected = json.loads((EXAMPLES / example / "expected.json").read_text())["odds"]
-    assert compute_odds(encounters(routes, cfg, load_empire(EXAMPLES / example / "empire.json"), max_paths)) == expected
+    assert compute_odds(encounters(routes, cfg, load_empire(EXAMPLES / example / "empire.json"))) == expected
 
 
 def test_triangle_loop_needs_phase_2() -> None:
@@ -135,7 +134,7 @@ def test_long_countdown_after_the_last_hunter_is_fast() -> None:
 
 
 @pytest.mark.parametrize("seed", range(5))
-def test_matches_reference_search(seed: int) -> None:
+def test_matches_reference_search(seed: int, tmp_path: Path) -> None:
     rng = random.Random(seed)
     for _ in range(150):
         planets = [f"P{i}" for i in range(rng.randint(2, 6))]
@@ -144,9 +143,9 @@ def test_matches_reference_search(seed: int) -> None:
             a, b = rng.sample(planets, 2)
             routes.append(Route(a, b, rng.randint(1, 4)))
         cfg = config(autonomy=rng.randint(1, 5), departure="P0", arrival=rng.choice(planets))
+        routes = filtered(tmp_path, routes, cfg.autonomy)
         hunters = empire(
             rng.randint(0, 12), *((rng.choice(planets), rng.randint(0, 12)) for _ in range(rng.randint(0, 12)))
         )
         expected = reference(routes, cfg, hunters)
-        for max_paths in (1, 10_000):
-            assert encounters(routes, cfg, hunters, max_paths) == expected, (routes, cfg, hunters, max_paths)
+        assert encounters(routes, cfg, hunters) == expected, (routes, cfg, hunters)

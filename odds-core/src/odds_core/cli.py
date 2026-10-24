@@ -44,7 +44,7 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
 
-    paths, truncated = cheapest_paths(routes, config, DEFAULT_MAX_PATHS)
+    paths, truncated = cheapest_paths(routes, config)
     if truncated:
         _warn(f"soft cap reached: only the {DEFAULT_MAX_PATHS} cheapest paths are used before the full search")
 

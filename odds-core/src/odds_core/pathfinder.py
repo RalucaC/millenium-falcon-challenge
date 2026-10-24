@@ -22,9 +22,17 @@ Neighbours = Mapping[str, Sequence[tuple[str, int]]]
 
 _INFINITY = float("inf")
 
-
 def build_neighbours(routes: Iterable[Route]) -> dict[str, list[tuple[str, int]]]:
-    """Two-way adjacency: each route can be flown both ways, so it adds two entries."""
+    """Building graphs structure
+    Input:
+        routes = [Route('Tatooine', 'Dagobah', 6), Route('Dagobah', 'Endor', 4), Route('Dagobah', 'Hoth', 1), Route('Endor', 'Hoth', 1), Route('Hoth', 'Tatooine', 6)]
+     
+    Output:
+       Tatooine [('Dagobah', 6), ('Hoth', 6)]
+       Dagobah  [('Tatooine', 6), ('Endor', 4), ('Hoth', 1)]
+       Endor    [('Dagobah', 4), ('Hoth', 1)]
+       Hoth     [('Dagobah', 1), ('Endor', 1), ('Tatooine', 6)]
+    """
     neighbours: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for route in routes:
         neighbours[route.origin].append((route.destination, route.travel_time))
@@ -176,7 +184,7 @@ def _best_on_graph(
     and waits are not generated, so the work does not grow with the countdown.
     """
     autonomy, arrival = config.autonomy, config.arrival
-    dist = distances_to(arrival, neighbours, autonomy)
+    dist = distances_to(arrival, neighbours)
     if dist.get(config.departure, _INFINITY) > countdown:
         return None
 
@@ -222,19 +230,30 @@ def _best_on_graph(
     return None
 
 
-def distances_to(target: str, neighbours: Neighbours, autonomy: int) -> dict[str, int]:
-    """Shortest travel days from every planet to `target`, ignoring fuel (never overestimates)."""
+
+def distances_to(target: str, neighbours: Neighbours) -> dict[str, int]:
+    """
+    Dijkstra giving the shortest travel days from every planet to `target` 
+    Input: 
+    neighbours = {
+       'Tatooine': [('Dagobah', 6), ('Hoth', 6)], 
+       'Dagobah': [('Tatooine', 6), ('Endor', 4), ('Hoth', 1)], 
+       'Endor': [('Dagobah', 4), ('Hoth', 1)], 
+       'Hoth': [('Dagobah', 1), ('Endor', 1), ('Tatooine', 6)]}
+    target = 'Endor'
+    
+    Output:
+       {'Tatooine': 7, 'Dagobah': 2, 'Hoth': 1, 'Endor': 0}"""
+    
     dist = {target: 0}
     queue = [(0, target)]
     while queue:
         days, planet = heapq.heappop(queue)
         if days > dist[planet]:
             continue
-        for other, travel_time in neighbours.get(planet, ()):
-            if travel_time > autonomy:
-                continue
-            candidate = days + travel_time
-            if candidate < dist.get(other, _INFINITY):
-                dist[other] = candidate
-                heapq.heappush(queue, (candidate, other))
+        for neighborPlanet, travel_time in neighbours.get(planet, ()):
+            newDistance = days + travel_time
+            if newDistance < dist.get(neighborPlanet, _INFINITY):
+                dist[neighborPlanet] = newDistance
+                heapq.heappush(queue, (newDistance, neighborPlanet))
     return dist

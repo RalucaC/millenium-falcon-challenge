@@ -1,7 +1,5 @@
 import hashlib
 import logging
-import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,16 +12,7 @@ from .state import server_input_errors
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class PopulateResult:
-    routes: int
-    paths: int
-    truncated: bool
-    min_total_days: int | None
-    generation: str
-
-
-def populate(config_path: Path | None = None, db_path: Path | None = None, max_paths: int | None = None) -> int:
+def populate(config_path: Path | None = None, db_path: Path | None = None) -> int:
     """Builds the app database from the config and its routes database
 
     Reads `millennium-falcon.json` and `routes_db` (read-only), then drops and recreates
@@ -33,19 +22,15 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
     """
     config_path = Path(config_path or settings.CONFIG_PATH)
     db_path = Path(db_path or settings.APP_DB_PATH)
-    max_paths = max_paths or settings.ODDS_MAX_PATHS
 
     with server_input_errors(config_path):
         config = load_config(config_path)
         routes = read_routes(config.routes_db, config.autonomy)  # logs the skipped rows
 
-    paths, truncated = cheapest_paths(routes, config, max_paths)
-    if truncated:
-        logger.warning("Soft cap reached: only the %d cheapest paths are stored (ODDS_MAX_PATHS)", max_paths)
+    paths, _ = cheapest_paths(routes, config)
     if not paths:
         logger.warning("No path from %s to %s: every request will return 0", config.departure, config.arrival)
 
-    generation = str(uuid.uuid4())
     connection = connect_write(db_path)
     try:
         connection.execute("BEGIN IMMEDIATE")
@@ -84,17 +69,12 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
                 ),
             )
             connection.execute(
-                "INSERT INTO META"
-                " (AUTONOMY, DEPARTURE, ARRIVAL, SOURCE_SHA256, MAX_PATHS, TRUNCATED, GENERATION, BUILT_AT)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO META (AUTONOMY, DEPARTURE, ARRIVAL, SOURCE_SHA256, BUILT_AT) VALUES (?, ?, ?, ?, ?)",
                 (
                     config.autonomy,
                     config.departure,
                     config.arrival,
                     _sha256(config.routes_db),
-                    max_paths,
-                    int(truncated),
-                    generation,
                     datetime.now(UTC).isoformat(timespec="seconds"),
                 ),
             )
@@ -105,22 +85,14 @@ def populate(config_path: Path | None = None, db_path: Path | None = None, max_p
     finally:
         connection.close()
 
-    result = PopulateResult(
-        routes=len(routes),
-        paths=len(paths),
-        truncated=truncated,
-        min_total_days=paths[0].base_days if paths else None,
-        generation=generation,
-    )
     logger.info(
-        "App database built at %s: %d routes, %d paths, min_total_days=%s (generation %s)",
+        "App database built at %s: %d routes, %d paths, min_total_days=%s",
         db_path,
-        result.routes,
-        result.paths,
-        result.min_total_days,
-        generation,
+        len(routes),
+        len(paths),
+        paths[0].base_days if paths else None,
     )
-    return result.routes
+    return len(routes)
 
 
 def _sha256(path: Path) -> str:

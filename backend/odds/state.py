@@ -20,7 +20,6 @@ class Universe:
 
     config: Config
     min_total_days: int | None  # None when there is no path: every request returns 0
-    generation: str
 
 
 _universe: Universe | None = None
@@ -75,10 +74,10 @@ def load_universe(config_path: Path | None = None, db_path: Path | None = None) 
             raise ImproperlyConfigured(
                 f"App database {db_path} is missing tables {', '.join(missing)}. Run `python manage.py init_odds`."
             )
-        meta = connection.execute("SELECT AUTONOMY, DEPARTURE, ARRIVAL, GENERATION FROM META").fetchall()
+        meta = connection.execute("SELECT AUTONOMY, DEPARTURE, ARRIVAL FROM META").fetchall()
         if len(meta) != 1:
             raise ImproperlyConfigured(f"App database {db_path} has {len(meta)} META rows instead of 1.")
-        autonomy, departure, arrival, generation = meta[0]
+        autonomy, departure, arrival = meta[0]
         built = {"autonomy": autonomy, "departure": departure, "arrival": arrival}
         current = {"autonomy": config.autonomy, "departure": config.departure, "arrival": config.arrival}
         if built != current:
@@ -92,15 +91,14 @@ def load_universe(config_path: Path | None = None, db_path: Path | None = None) 
     finally:
         connection.close()
 
-    _universe = Universe(config, min_total_days, generation)
+    _universe = Universe(config, min_total_days)
     if min_total_days is None:
         logger.warning("No path from %s to %s: every request will return 0", departure, arrival)
     logger.info(
-        "Universe loaded: %s -> %s, autonomy %d, min_total_days=%s (generation %s)",
+        "Universe loaded: %s -> %s, autonomy %d, min_total_days=%s",
         departure,
         arrival,
         autonomy,
         min_total_days,
-        generation,
     )
     return _universe

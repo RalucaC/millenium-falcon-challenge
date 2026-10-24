@@ -8,34 +8,32 @@ from .pathfinder import build_neighbours, distances_to
 DEFAULT_MAX_PATHS = 10_000
 
 
-def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT_MAX_PATHS) -> tuple[list[Path], bool]:
-    """The `max_paths` simple paths from departure to arrival with the lowest `base_days`.
+def cheapest_paths(routes: list[Route], config: Config) -> tuple[list[Path], bool]:
+    """The `DEFAULT_MAX_PATHS` simple paths from departure to arrival with the lowest `base_days`.
 
     Paths are sorted by `(base_days, planet sequence, route row order)`: the `PATH_ID` order.
     Routes are undirected and parallel routes give separate paths. Returns the paths and
     `truncated`, true when the soft cap cut at least one path or partial path.
 
-    The DFS keeps the best `max_paths` complete paths in a max-heap ordered by the same key,
+    The DFS keeps the best `DEFAULT_MAX_PATHS` complete paths in a max-heap ordered by the same key,
     so ties at the cutoff never depend on the exploration order. A partial path is dropped
     when its planet cannot reach the arrival at all, and, once the heap is full, when its base
     days plus the shortest travel time to the arrival (a lower bound) exceed the worst kept
     path's. Without the first rule a disconnected arrival makes the DFS enumerate every simple
     path of the departure's component.
     """
-    if max_paths < 1:
-        raise ValueError("max_paths must be at least 1")
-
     autonomy, departure, arrival = config.autonomy, config.departure, config.arrival
     if departure == arrival:
         return [_build_path((departure,), (), routes, autonomy)], False
 
     neighbours: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
     for index, route in enumerate(routes):
-        if route.origin == route.destination or route.travel_time > autonomy:
-            continue
+        # Already checked by `read_routes`: no self-loops, no parallel routes, travel_time <= autonomy.
+        # if route.origin == route.destination or route.travel_time > autonomy:
+        #     continue
         neighbours[route.origin].append((route.destination, route.travel_time, index))
         neighbours[route.destination].append((route.origin, route.travel_time, index))
-    dist = distances_to(arrival, build_neighbours(routes), autonomy)
+    dist = distances_to(arrival, build_neighbours(routes))  # shortest travel days from every planet to arrival
 
     kept: list[_Kept] = []  # max-heap: the root is the worst kept path
     truncated = False
@@ -61,7 +59,7 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
         planet, travel_time, route_id = step
         if planet in on_path or planet not in dist:
             continue
-        day, fuel = days[-1], fuels[-1]
+        day, fuel = days[-1], fuels[-1] # take the last elements for day and fuel
         if travel_time > fuel:  # refuel only when the next leg does not fit
             day += 1
             fuel = autonomy
@@ -70,7 +68,7 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
 
         if planet == arrival:
             key = (day, (*planets, planet), (*route_ids, route_id))
-            if len(kept) < max_paths:
+            if len(kept) < DEFAULT_MAX_PATHS:
                 heapq.heappush(kept, _Kept(key))
             else:
                 truncated = True
@@ -79,7 +77,7 @@ def cheapest_paths(routes: list[Route], config: Config, max_paths: int = DEFAULT
             continue
 
         # `>` and not `>=`: a path ending on the worst kept day can still win the tie-break.
-        if len(kept) == max_paths and day + dist[planet] > kept[0].key[0]:
+        if len(kept) == DEFAULT_MAX_PATHS and day + dist[planet] > kept[0].key[0]:
             truncated = True
             continue
 

@@ -81,9 +81,6 @@ CONFIG_PATH = Path(os.environ.get("MILLENNIUM_FALCON_CONFIG", INPUT_DIR / "mille
 # ODDS_APP_DB overrides it (the performance suite builds one per dataset, see fixtures/performance/).
 APP_DB_PATH = Path(os.environ.get("ODDS_APP_DB", BASE_DIR / "db.sqlite3"))
 
-# Soft cap on the number of stored paths.
-ODDS_MAX_PATHS = int(os.environ.get("ODDS_MAX_PATHS", "10000"))
-
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

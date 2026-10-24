@@ -19,7 +19,7 @@ In production, the app database (`db.sqlite3`: `META`, `ROUTES`, `PATHS`, `PATH_
 ### Points to handle when moving to this setup
 
 - **Only one writer:** run the build once per data change (a Kubernetes `Job`, or an init container in a single-replica "builder" deployment), not in every replica's init container. Otherwise replicas starting at the same time write the same file concurrently.
-- **Atomic switch:** write the new database to a temporary file on the volume and rename it over `db.sqlite3` when complete. Readers then see either the old or the new file, never a half-written one. Servers pick it up on restart (or by checking `META.GENERATION`).
+- **Atomic switch:** write the new database to a temporary file on the volume and rename it over `db.sqlite3` when complete. Readers then see either the old or the new file, never a half-written one. Servers pick it up on restart.
 - **Config consistency:** `load_universe()` already compares `META` with the server's config and refuses to start on a mismatch. Keep the init job and the servers on the same `input/` (a ConfigMap or the same image).
 - **Read-only mount:** SQLite opened with `mode=ro` on a read-only mount needs the default `DELETE` journal mode (no WAL), as in the implementation plan.
 - **Network file systems:** SQLite file locking is unreliable on some network file systems. That is fine here because servers only read, and the single writer publishes by rename.
