@@ -14,6 +14,7 @@ dropped by the soft cap) for fewer than `k1` encounters.
 """
 
 import heapq
+import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
@@ -56,15 +57,7 @@ def get_encounters(
     `load_routes` is called only if phase 2 runs. Returns `None` when the arrival cannot be reached in time.
     """
     countdown = empire.countdown
-
-    # Filter out planets and days with bounty hunters that are after the countdown, since they cannot be encountered.
-    hunters = {(hunter.planet, hunter.day) for hunter in empire.bounty_hunters if hunter.day <= countdown}
-
-    # After the last hunter day no encounter can happen any more.
-    last_hunter_day = max((day for _, day in hunters), default=-1)
-
-    # If the departure has hunters on day 0, it counts as an encounter.
-    start_encounters = int((config.departure, 0) in hunters)
+    hunters, last_hunter_day, start_encounters = _hunters(config, empire)
 
     # Phase 1: stored paths.
     k1 = None
@@ -85,13 +78,41 @@ def get_encounters(
         # and the cheapest path is always stored: the arrival is unreachable.
         return None
 
+    # encounters on day 0 cannot be avoided
     if start_encounters >= k1:
-        return k1  # nothing can do better than the start itself
+        return k1
 
     # Phase 2: whole graph, only for fewer than k1 encounters.
     neighbours = build_neighbours(load_routes())
     k2 = _best_on_graph(config, neighbours, countdown, hunters, last_hunter_day, start_encounters, k1)
     return k1 if k2 is None else k2
+
+
+def get_encounters_on_graph(config: Config, routes: Iterable[Route], empire: Empire) -> int | None:
+    """Same result as `get_encounters`, from the whole-graph search alone.
+
+    Used by the CLI when the paths are not stored.
+    """
+    countdown = empire.countdown
+    hunters, last_hunter_day, start_encounters = _hunters(config, empire)
+    neighbours = build_neighbours(routes)
+    # No real bound: every reachable state is kept.
+    return _best_on_graph(
+        config, neighbours, countdown, hunters, last_hunter_day, start_encounters, sys.maxsize
+    )
+
+
+def _hunters(config: Config, empire: Empire) -> tuple[set[tuple[str, int]], int, int]:
+    """`(hunters, last_hunter_day, start_encounters)` for the search."""
+    # Filter out planets and days with bounty hunters that are after the countdown, since they cannot be encountered.
+    hunters = {(hunter.planet, hunter.day) for hunter in empire.bounty_hunters if hunter.day <= empire.countdown}
+
+    # After the last hunter day no encounter can happen any more.
+    last_hunter_day = max((day for _, day in hunters), default=-1)
+
+    # If the departure has hunters on day 0, it counts as an encounter.
+    start_encounters = int((config.departure, 0) in hunters)
+    return hunters, last_hunter_day, start_encounters
 
 
 def _best_on_graph(
@@ -111,27 +132,37 @@ def _best_on_graph(
     and waits are not generated, so the work does not grow with the countdown.
     """
     autonomy, arrival = config.autonomy, config.arrival
+
+    # distances to the arrival ignoring fuel
     dist = distances_to(arrival, neighbours)
+
+    # departure cannot reach the arrival in time even with the shortest travel days
     if dist.get(config.departure, _INFINITY) > countdown:
         return None
 
     best_before: dict[tuple[str, int, int], int] = {}  # (planet, day, fuel) -> encounters
     best_after: dict[tuple[str, int, int], int] = {}  # (planet, fuel, encounters) -> day
-    queue: list[tuple[int, int, str, int]] = []
+    queue: list[tuple[int, int, str, int]] = [] # min-heap ordered by encounters, day, planet, fuel 
 
     def push(planet: str, day: int, fuel: int, encounters: int) -> None:
+        # do not push if new state is not valid: too many encounters, or cannot reach the arrival in time
         if day > countdown or encounters >= bound or day + dist.get(planet, _INFINITY) > countdown:
             return
+
+        # save all previous best states (in terms of the number of encounters)
         if day < last_hunter_day:
             key = (planet, day, fuel)
             if best_before.get(key, bound) <= encounters:
                 return
             best_before[key] = encounters
         else:
+        # save all previus best states (in terms of the earliest day)
             key = (planet, fuel, encounters)
             if best_after.get(key, countdown + 1) <= day:
                 return
             best_after[key] = day
+
+        # push the new state in the queue
         heapq.heappush(queue, (encounters, day, planet, fuel))
 
     push(config.departure, 0, autonomy, start_encounters)
@@ -145,12 +176,15 @@ def _best_on_graph(
         if planet == arrival:
             return encounters
 
+        # staying on a hunter planet increases the encounters 
         stay_hit = (planet, day + 1) in hunters
         if day < last_hunter_day:
             push(planet, day + 1, fuel, encounters + stay_hit)  # wait
         if fuel < autonomy:
             push(planet, day + 1, autonomy, encounters + stay_hit)  # refuel
-        for next_planet, travel_time in neighbours.get(planet, ()):
+
+        for next_planet, travel_time in neighbours.get(planet, ()): 
+            # push in the queue all neighbors that can be reached with the current fuel
             if travel_time <= fuel:
                 arrival_day = day + travel_time
                 push(next_planet, arrival_day, fuel - travel_time, encounters + ((next_planet, arrival_day) in hunters))

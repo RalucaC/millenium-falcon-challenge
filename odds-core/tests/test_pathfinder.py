@@ -16,6 +16,7 @@ from odds_core import (
     cheapest_paths,
     compute_odds,
     get_encounters,
+    get_encounters_on_graph,
     load_config,
     load_empire,
     read_routes,
@@ -157,3 +158,4 @@ def test_matches_reference_search(seed: int, tmp_path: Path) -> None:
         )
         expected = reference(routes, cfg, hunters)
         assert encounters(routes, cfg, hunters) == expected, (routes, cfg, hunters)
+        assert get_encounters_on_graph(cfg, routes, hunters) == expected, (routes, cfg, hunters)

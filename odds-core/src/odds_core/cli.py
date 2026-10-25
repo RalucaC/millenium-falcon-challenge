@@ -16,8 +16,7 @@ from .empire import load_empire
 from .errors import InvalidInput
 from .models import Config, Empire
 from .odds import compute_odds
-from .pathfinder import get_encounters
-from .routes_builder import cheapest_paths
+from .pathfinder import get_encounters_on_graph
 from .universe import read_routes
 
 
@@ -45,12 +44,8 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
 
-    paths = cheapest_paths(routes, config)
-
-    # Filter out the paths that are too slow for the countdown
-    paths = [path for path in paths if path.base_days <= empire.countdown]
-
-    k = get_encounters(config, paths, lambda: routes, empire)
+    # The whole-graph search alone: enumerating the cheapest paths first (phase 1) costs far more than it saves.
+    k = get_encounters_on_graph(config, routes, empire)
     return compute_odds(k)
 
 
