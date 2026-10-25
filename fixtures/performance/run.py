@@ -4,6 +4,7 @@ Run from the repository root with the project's virtualenv (it needs Django, DRF
 
     .venv/bin/python fixtures/performance/run.py                 # quick tier, 3 repeats
     .venv/bin/python fixtures/performance/run.py --tier full     # also the large graphs (slow)
+    .venv/bin/python fixtures/performance/run.py --tier scale    # also the scaling graphs (very slow)
     .venv/bin/python fixtures/performance/run.py --dataset graph60 --repeat 5
 
 Both sides run the same odds_core code (odds-core/src) with the same Python; the only difference is
@@ -33,6 +34,7 @@ ROOT = HERE.parents[1]
 BACKEND = ROOT / "backend"
 BINARY = ROOT / "odds-core" / "bin" / "give-me-the-odds-linux-x86_64"
 RESULTS = HERE / "results"
+TIERS = ["quick", "full", "scale"]  # each tier includes the ones before it
 HISTORY = RESULTS / "history.csv"
 COLUMNS = [
     "run_id", "commit", "dirty", "machine", "python", "cli", "dataset", "empire",
@@ -396,7 +398,10 @@ def write_report(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
-        "--tier", choices=["quick", "full"], default="quick", help="quick (default) or full (adds the large graphs)"
+        "--tier",
+        choices=TIERS,
+        default="quick",
+        help="quick (default), full (adds the large graphs) or scale (adds the scaling graphs, 500+ planets)",
     )
     parser.add_argument("--dataset", action="append", help="run only this dataset (repeatable); ignores --tier")
     parser.add_argument("--repeat", type=int, default=3, help="measurements per dataset, empire and target (default 3)")
@@ -416,7 +421,7 @@ def main() -> int:
             parser.error(f"unknown dataset(s): {', '.join(sorted(unknown))}")
         datasets = [d for d in manifest if d["name"] in args.dataset]
     else:
-        datasets = [d for d in manifest if args.tier == "full" or d["tier"] == "quick"]
+        datasets = [d for d in manifest if TIERS.index(d["tier"]) <= TIERS.index(args.tier)]
     if args.cli == "binary" and not BINARY.exists():
         parser.error(f"{BINARY} not found: build it with odds-core/build-binary.sh")
 

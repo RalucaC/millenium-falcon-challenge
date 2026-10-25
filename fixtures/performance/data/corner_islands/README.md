@@ -4,7 +4,7 @@ Departure and arrival in one component; other islands, a planet with only a self
 
 - Data size: 10.6 KiB (routes database 8.0 KiB, 4 Empire files)
 - Planets: 12, 2 of them without a usable route
-- Routes: 10 rows, 8 usable (1 self-loop, 1 longer than the autonomy skipped); travel times 1-4 days
+- Routes: 10 rows, 8 usable (2 skipped); travel times 1-4 days
 - Autonomy 6; Dep → Arr
 
 | Empire file | Countdown | Hunters | Tested | Odds |

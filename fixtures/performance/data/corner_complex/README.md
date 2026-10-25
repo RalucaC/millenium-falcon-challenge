@@ -4,7 +4,7 @@
 
 - Data size: 88.4 KiB (routes database 8.0 KiB, 6 Empire files)
 - Planets: 15
-- Routes: 41 rows, 37 usable (4 longer than the autonomy skipped); travel times 1-8 days
+- Routes: 41 rows, 37 usable (4 skipped); travel times 1-8 days
 - Autonomy 8; S00 → S14
 
 | Empire file | Countdown | Hunters | Tested | Odds |

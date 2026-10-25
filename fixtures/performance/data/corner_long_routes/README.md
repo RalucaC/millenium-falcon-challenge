@@ -4,7 +4,7 @@ Travel times in the thousands; one route exactly equal to the autonomy, one a da
 
 - Data size: 11.6 KiB (routes database 8.0 KiB, 4 Empire files)
 - Planets: 5
-- Routes: 6 rows, 5 usable (1 longer than the autonomy skipped); travel times 1-5000 days
+- Routes: 6 rows, 5 usable (1 skipped); travel times 1-5000 days
 - Autonomy 5000; Dep → Arr
 
 | Empire file | Countdown | Hunters | Tested | Odds |

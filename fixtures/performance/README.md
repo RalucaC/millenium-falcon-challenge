@@ -14,6 +14,7 @@ From the repository root, with the project virtualenv (it needs the backend's pa
 ```bash
 .venv/bin/python fixtures/performance/run.py                     # quick tier, ~2 minutes
 .venv/bin/python fixtures/performance/run.py --tier full         # adds graph100 and graph150, ~10 minutes
+.venv/bin/python fixtures/performance/run.py --tier scale        # also adds graph500, ~6 more minutes
 .venv/bin/python fixtures/performance/run.py --dataset graph60   # one dataset (repeatable)
 .venv/bin/python fixtures/performance/run.py --repeat 5          # more repeats (default 3)
 .venv/bin/python fixtures/performance/run.py --cli binary        # the PyInstaller binary instead of odds-core/src
@@ -63,6 +64,11 @@ and skipped), and for each Empire file its countdown, number of hunters, what th
 | `dense12` | quick | Complete graph of 12 planets: millions of simple paths, so the 10,000-path soft cap is reached |
 | `graph30`, `graph60` | quick | Sparse random graphs: 30 / 60 planets, 59 / 119 routes |
 | `graph100`, `graph150` | full | Sparse random graphs: 100 / 150 planets, 199 / 299 routes |
+| `graph500` | scale | Very sparse random graph: 500 planets, 599 routes (average degree 2.4) |
+| `graph1000` | scale | Very sparse random graph: 1000 planets, 1099 routes (average degree 2.2); hunters placed for exactly 1, 2, 4, 5 and 10 encounters |
+| `graph10000` | scale | Very sparse random graph: 10000 planets, 10999 routes (average degree 2.2); hunters placed for exactly 1, 2, 4, 5 and 10 encounters |
+| `graph100000` | scale | Very sparse random graph: 100000 planets, 109999 routes (average degree 2.2); 10 Empire files with random unavoidable encounters |
+| `graph500000` | scale | Very sparse random graph: 500000 planets, 549999 routes (average degree 2.2); 10 Empire files with the k of `graph100000` (1, 3, 5, 6, 7, 13, 18, 25, 27, 32) |
 
 ### Corner cases
 
@@ -76,7 +82,7 @@ Small graphs, each built around one situation, with Empire files chosen to give 
 | `corner_unusable_arrival` | The arrival's only routes are too long for the autonomy or a self-loop: 0 |
 | `corner_same_planet` | Departure is the arrival: done on day 0, only a hunter there on day 0 counts |
 | `corner_long_routes` | Travel times in the thousands, a route exactly equal to the autonomy, one a day longer (skipped), a refuel forced by one missing day of fuel, countdown 100,000 |
-| `corner_route_rows` | Duplicate rows (same and reversed order), parallel routes, self-loops, a too-long route: each skipped row is a CLI warning |
+| `corner_route_rows` | Duplicate rows (same and reversed order), parallel routes, self-loops, a too-long route: every skipped row is left out of the graph |
 | `corner_hunter_inputs` | Duplicate hunters, unknown planets, days after the countdown, hunters on the departure on day 0 and on the arrival |
 | `corner_k_ladder` | 12-planet chain, autonomy 1, no slack: the hunters fix k exactly, 0 to 22 |
 | `corner_k_tiny` | 50-planet chain: up to 98 forced encounters, odds below 0.01% |
@@ -108,4 +114,9 @@ route rows (every Empire file with a countdown up to 5,000 days) and, for most c
 hand-computed encounter counts. Any disagreement stops the generation.
 
 Building the paths grows quickly with the graph size: about 4 s at 60 planets, 22 s at 150 planets, and a
-300-planet graph did not finish in 10 minutes. That is why the largest dataset has 150 planets.
+300-planet graph did not finish in 10 minutes. That is why the `full` tier stops at 150 planets.
+
+The `scale` tier measures larger graphs: planets doubled from 500 until one run takes 10 s or more. At 500
+planets the density of the graphs above (one extra route per planet) does not finish, and neither did sparse
+graphs whose routes only link nearby planets (500 to 2,000 planets, stopped after 60 s each). `graph500` is
+sparser (100 extra routes): every CLI run takes ~27 s, so the series stops there.

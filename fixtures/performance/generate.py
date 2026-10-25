@@ -28,8 +28,10 @@ from odds_core import (
     cheapest_paths,
     compute_odds,
     get_encounters,
+    get_encounters_on_graph,
     read_routes,
 )
+from odds_core.pathfinder import distances_to
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -76,6 +78,59 @@ GRAPHS = [
     ("graph60", "quick", 60, 60, 10, "Sparse random graph, 60 planets, 119 routes."),
     ("graph100", "full", 100, 100, 10, "Sparse random graph, 100 planets, 199 routes."),
     ("graph150", "full", 150, 150, 10, "Sparse random graph, 150 planets, 299 routes."),
+    # Scaling tier: planets doubled from 500 until a run takes 10 s or more. With `extra=planets` as above
+    # 500 planets does not finish, so these are sparser (average degree 2.4); a CLI run on graph500 already
+    # takes ~27 s.
+    ("graph500", "scale", 500, 100, 10, "Very sparse random graph, 500 planets, 599 routes."),
+]
+# Graphs whose empires hit chosen encounter counts: (name, tier, planets, extra routes, autonomy, spare days,
+# target k values or a count of random ones, description). Too big for `cheapest_paths`: k comes from the
+# whole-graph search.
+# Extra routes for an average degree of 2.2: graph1000 has a 59-day fastest path (up to 23 encounters can be
+# forced), graph10000 a 99-day one (up to 35), graph100000 an 89-day one (up to 37), graph500000 a 109-day
+# one (up to 41).
+K_GRAPHS = [
+    (
+        "graph1000",
+        "scale",
+        1000,
+        100,
+        10,
+        10,
+        (1, 2, 4, 5, 10),
+        "Very sparse random graph, 1000 planets, 1099 routes; hunters placed for exactly 1, 2, 4, 5 and 10 encounters.",
+    ),
+    (
+        "graph10000",
+        "scale",
+        10000,
+        1000,
+        10,
+        10,
+        (1, 2, 4, 5, 10),
+        "Very sparse random graph, 10000 planets, 10999 routes; hunters placed for exactly 1, 2, 4, 5 and 10 encounters.",
+    ),
+    (
+        "graph100000",
+        "scale",
+        100000,
+        10000,
+        10,
+        10,
+        10,
+        "Very sparse random graph, 100000 planets, 109999 routes; 10 Empire files, each with a random number of "
+        "unavoidable encounters.",
+    ),
+    (
+        "graph500000",
+        "scale",
+        500000,
+        50000,
+        10,
+        10,
+        (1, 3, 5, 6, 7, 13, 18, 25, 27, 32),  # the k drawn for graph100000
+        "Very sparse random graph, 500000 planets, 549999 routes; 10 Empire files with the k of graph100000.",
+    ),
 ]
 MAX_TRAVEL_TIME = 6
 REFERENCE_MAX_COUNTDOWN = 5_000
@@ -212,7 +267,7 @@ def corner_cases() -> list[dict[str, object]]:
         {
             "name": "corner_route_rows",
             "description": "Duplicate rows (same and reversed order), parallel routes with different times, "
-            "self-loops and a route longer than the autonomy: the CLI prints a warning for each skipped row.",
+            "self-loops and a route longer than the autonomy: every skipped row is left out of the graph.",
             "autonomy": 5,
             "departure": "A",
             "arrival": "C",
@@ -386,8 +441,8 @@ def reference_k(rows: list[Row], autonomy: int, departure: str, arrival: str, em
 
 def library_k(db: Path, config: Config, empire: Empire) -> tuple[int | None, int]:
     """k exactly as the CLI computes it (read_routes, cheapest_paths, get_encounters), and the fastest path."""
-    routes, _ = read_routes(db, config.autonomy)
-    paths, _ = cheapest_paths(routes, config)
+    routes = read_routes(db, config.autonomy)
+    paths = cheapest_paths(routes, config)
     k = get_encounters(config, paths, lambda: build_neighbours(routes), empire)
     return k, paths[0].base_days if paths else -1
 
@@ -417,7 +472,7 @@ def generate_corner(case: dict) -> dict[str, object]:
         "routes_db": "universe.db",
     }
     (folder / "millennium-falcon.json").write_text(json.dumps(config_data, indent=2) + "\n", encoding="utf-8")
-    config = Config(case["autonomy"], case["departure"], case["arrival"], folder / "universe.db")
+    config = Config(case["autonomy"], case["departure"], case["arrival"])
     _, fastest = library_k(folder / "universe.db", config, Empire(0, ()))
 
     empires = []
@@ -524,9 +579,9 @@ def generate(
     config_data = {"autonomy": autonomy, "departure": names[0], "arrival": names[-1], "routes_db": "universe.db"}
     (folder / "millennium-falcon.json").write_text(json.dumps(config_data, indent=2) + "\n", encoding="utf-8")
 
-    config = Config(autonomy, names[0], names[-1], folder / "universe.db")
+    config = Config(autonomy, names[0], names[-1])
     start = time.perf_counter()
-    paths, _ = cheapest_paths(routes, config)
+    paths = cheapest_paths(routes, config)
     print(f"  {name}: {len(routes)} routes, {len(paths)} paths in {time.perf_counter() - start:.1f} s", flush=True)
 
     empires = []
@@ -554,6 +609,88 @@ def generate(
     }
 
 
+def generate_k_targets(
+    name: str,
+    tier: str,
+    planets: int,
+    extra: int,
+    autonomy: int,
+    slack: int,
+    targets: tuple[int, ...] | int,
+    description: str,
+) -> dict[str, object]:
+    """A random sparse graph with one Empire file per target k, `slack` spare days each. An int `targets`
+    draws that many distinct k at random, from 1 to the most encounters the candidate cells can force.
+
+    The candidate hunter cells are the (planet, day) an on-time walk can pass through (shortest travel days
+    from the departure and to the arrival, fuel ignored), shuffled. Adding one hunter raises k by at most 1
+    (a walk is on a given planet-day at most once), so the shortest prefix of the cells with k >= target
+    has k == target: found by binary search.
+    """
+    rng = random.Random(name)  # noqa: S311 (test data)
+    width = max(4, len(str(planets - 1)))
+    names = [f"Planet-{i:0{width}d}" for i in range(planets)]
+    routes = make_routes(rng, names, extra)
+    folder = DATA / name
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [(r.origin, r.destination, r.travel_time) for r in routes]
+    write_db(folder / "universe.db", rows)
+    config_data = {"autonomy": autonomy, "departure": names[0], "arrival": names[-1], "routes_db": "universe.db"}
+    (folder / "millennium-falcon.json").write_text(json.dumps(config_data, indent=2) + "\n", encoding="utf-8")
+    config = Config(autonomy, names[0], names[-1])
+    routes = read_routes(folder / "universe.db", autonomy)
+
+    neighbours = build_neighbours(routes)
+    to_arrival, from_departure = distances_to(names[-1], neighbours), distances_to(names[0], neighbours)
+    fastest = to_arrival[names[0]]  # fuel ignored: a lower bound, raised until the arrival is reachable
+    while get_encounters_on_graph(config, routes, Empire(fastest, ())) is None:
+        fastest += 1
+    countdown = fastest + slack
+
+    cells = [
+        (planet, day)
+        for planet in sorted(from_departure.keys() & to_arrival.keys())
+        for day in range(from_departure[planet], countdown - to_arrival[planet] + 1)
+    ]
+    rng.shuffle(cells)
+
+    def k_of(count: int) -> int | None:
+        return get_encounters_on_graph(config, routes, Empire(countdown, tuple(BountyHunter(*c) for c in cells[:count])))
+
+    print(f"  {name}: {len(routes)} routes, fastest {fastest} days, {len(cells)} candidate cells", flush=True)
+    most = k_of(len(cells)) or 0
+    if isinstance(targets, int):
+        targets = tuple(sorted(rng.sample(range(1, most + 1), targets)))
+    empires = []
+    for target in targets:
+        low, high = 0, len(cells)  # k_of(low) < target <= k_of(high)
+        if most < target:
+            raise SystemExit(f"{name}: every candidate cell hunted gives fewer than {target} encounters")
+        while high - low > 1:
+            middle = (low + high) // 2
+            low, high = (middle, high) if (k_of(middle) or 0) < target else (low, middle)
+        empire_name = f"k{target:02d}"
+        empire = write_empire(folder / f"{empire_name}.json", countdown, cells[:high])
+        k = get_encounters_on_graph(config, routes, empire)
+        check(name, empire_name, k, reference_k(rows, autonomy, names[0], names[-1], empire), target)
+        print(f"    {empire_name}: {high} hunters, k={k}", flush=True)
+        empires.append(
+            {
+                "name": empire_name,
+                "file": f"data/{name}/{empire_name}.json",
+                "expected": compute_odds(k),
+                "about": f"{high:,} on random reachable planet-days, {slack} spare days: exactly {target} unavoidable",
+            }
+        )
+    return {
+        "name": name,
+        "tier": tier,
+        "description": description,
+        "config": f"data/{name}/millennium-falcon.json",
+        "empires": empires,
+    }
+
+
 def kib(size: int) -> str:
     return f"{size / 1024:,.1f} KiB" if size < 1024 * 1024 else f"{size / 1024 / 1024:,.1f} MiB"
 
@@ -566,15 +703,11 @@ def describe(dataset: dict) -> None:
     connection = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)
     rows = connection.execute("SELECT * FROM routes").fetchall()
     connection.close()
-    routes, skipped = read_routes(db, config["autonomy"])
+    routes = read_routes(db, config["autonomy"])
     planets = {p for row in rows for p in row[:2]}
     connected = {p for r in routes for p in (r.origin, r.destination)}
-    reasons: dict[str, int] = defaultdict(int)
-    for item in skipped:
-        reasons[
-            "longer than the autonomy" if "autonomy" in item.reason else item.reason.replace(" of an earlier route", "")
-        ] += 1
-    skipped_text = f" ({', '.join(f'{n} {reason}' for reason, n in reasons.items())} skipped)" if skipped else ""
+    skipped = len(rows) - len(routes)
+    skipped_text = f" ({skipped} skipped)" if skipped else ""
     times = [r.travel_time for r in routes]
 
     files = [(HERE / e["file"]).resolve() for e in dataset["empires"]]
@@ -626,6 +759,11 @@ def main() -> int:
             datasets.append(previous[graph[0]])
         else:
             datasets.append(generate(*graph))
+    for graph in K_GRAPHS:
+        if only and graph[0] not in only and graph[0] in previous:
+            datasets.append(previous[graph[0]])
+        else:
+            datasets.append(generate_k_targets(*graph))
     manifest_path.write_text(json.dumps({"datasets": datasets}, indent=2) + "\n", encoding="utf-8")
     for dataset in datasets:
         describe(dataset)

@@ -173,7 +173,7 @@
     {
       "name": "corner_route_rows",
       "tier": "quick",
-      "description": "Duplicate rows (same and reversed order), parallel routes with different times, self-loops and a route longer than the autonomy: the CLI prints a warning for each skipped row.",
+      "description": "Duplicate rows (same and reversed order), parallel routes with different times, self-loops and a route longer than the autonomy: every skipped row is left out of the graph.",
       "config": "data/corner_route_rows/millennium-falcon.json",
       "empires": [
         {
@@ -568,6 +568,250 @@
           "file": "data/graph150/unreachable.json",
           "expected": 0,
           "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph500",
+      "tier": "scale",
+      "description": "Very sparse random graph, 500 planets, 599 routes.",
+      "config": "data/graph500/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "no_hunters",
+          "file": "data/graph500/no_hunters.json",
+          "expected": 100,
+          "about": "None, 20 spare days"
+        },
+        {
+          "name": "hunters_2000",
+          "file": "data/graph500/hunters_2000.json",
+          "expected": 100,
+          "about": "2,000 on random planets and days, 20 spare days"
+        },
+        {
+          "name": "max_limits",
+          "file": "data/graph500/max_limits.json",
+          "expected": 100,
+          "about": "10,000 (the maximum) on random planets, days 0-200; countdown 100,000 (the maximum)"
+        },
+        {
+          "name": "unreachable",
+          "file": "data/graph500/unreachable.json",
+          "expected": 0,
+          "about": "100 random; countdown one day shorter than the fastest path"
+        }
+      ]
+    },
+    {
+      "name": "graph1000",
+      "tier": "scale",
+      "description": "Very sparse random graph, 1000 planets, 1099 routes; hunters placed for exactly 1, 2, 4, 5 and 10 encounters.",
+      "config": "data/graph1000/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k01",
+          "file": "data/graph1000/k01.json",
+          "expected": 90,
+          "about": "171 on random reachable planet-days, 10 spare days: exactly 1 unavoidable"
+        },
+        {
+          "name": "k02",
+          "file": "data/graph1000/k02.json",
+          "expected": 81,
+          "about": "187 on random reachable planet-days, 10 spare days: exactly 2 unavoidable"
+        },
+        {
+          "name": "k04",
+          "file": "data/graph1000/k04.json",
+          "expected": 65.61,
+          "about": "217 on random reachable planet-days, 10 spare days: exactly 4 unavoidable"
+        },
+        {
+          "name": "k05",
+          "file": "data/graph1000/k05.json",
+          "expected": 59.05,
+          "about": "258 on random reachable planet-days, 10 spare days: exactly 5 unavoidable"
+        },
+        {
+          "name": "k10",
+          "file": "data/graph1000/k10.json",
+          "expected": 34.87,
+          "about": "386 on random reachable planet-days, 10 spare days: exactly 10 unavoidable"
+        }
+      ]
+    },
+    {
+      "name": "graph10000",
+      "tier": "scale",
+      "description": "Very sparse random graph, 10000 planets, 10999 routes; hunters placed for exactly 1, 2, 4, 5 and 10 encounters.",
+      "config": "data/graph10000/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k01",
+          "file": "data/graph10000/k01.json",
+          "expected": 90,
+          "about": "905 on random reachable planet-days, 10 spare days: exactly 1 unavoidable"
+        },
+        {
+          "name": "k02",
+          "file": "data/graph10000/k02.json",
+          "expected": 81,
+          "about": "1,346 on random reachable planet-days, 10 spare days: exactly 2 unavoidable"
+        },
+        {
+          "name": "k04",
+          "file": "data/graph10000/k04.json",
+          "expected": 65.61,
+          "about": "1,674 on random reachable planet-days, 10 spare days: exactly 4 unavoidable"
+        },
+        {
+          "name": "k05",
+          "file": "data/graph10000/k05.json",
+          "expected": 59.05,
+          "about": "1,686 on random reachable planet-days, 10 spare days: exactly 5 unavoidable"
+        },
+        {
+          "name": "k10",
+          "file": "data/graph10000/k10.json",
+          "expected": 34.87,
+          "about": "2,702 on random reachable planet-days, 10 spare days: exactly 10 unavoidable"
+        }
+      ]
+    },
+    {
+      "name": "graph100000",
+      "tier": "scale",
+      "description": "Very sparse random graph, 100000 planets, 109999 routes; 10 Empire files, each with a random number of unavoidable encounters.",
+      "config": "data/graph100000/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k01",
+          "file": "data/graph100000/k01.json",
+          "expected": 90,
+          "about": "324 on random reachable planet-days, 10 spare days: exactly 1 unavoidable"
+        },
+        {
+          "name": "k03",
+          "file": "data/graph100000/k03.json",
+          "expected": 72.9,
+          "about": "445 on random reachable planet-days, 10 spare days: exactly 3 unavoidable"
+        },
+        {
+          "name": "k05",
+          "file": "data/graph100000/k05.json",
+          "expected": 59.05,
+          "about": "559 on random reachable planet-days, 10 spare days: exactly 5 unavoidable"
+        },
+        {
+          "name": "k06",
+          "file": "data/graph100000/k06.json",
+          "expected": 53.14,
+          "about": "610 on random reachable planet-days, 10 spare days: exactly 6 unavoidable"
+        },
+        {
+          "name": "k07",
+          "file": "data/graph100000/k07.json",
+          "expected": 47.83,
+          "about": "665 on random reachable planet-days, 10 spare days: exactly 7 unavoidable"
+        },
+        {
+          "name": "k13",
+          "file": "data/graph100000/k13.json",
+          "expected": 25.42,
+          "about": "793 on random reachable planet-days, 10 spare days: exactly 13 unavoidable"
+        },
+        {
+          "name": "k18",
+          "file": "data/graph100000/k18.json",
+          "expected": 15.01,
+          "about": "956 on random reachable planet-days, 10 spare days: exactly 18 unavoidable"
+        },
+        {
+          "name": "k25",
+          "file": "data/graph100000/k25.json",
+          "expected": 7.179,
+          "about": "1,164 on random reachable planet-days, 10 spare days: exactly 25 unavoidable"
+        },
+        {
+          "name": "k27",
+          "file": "data/graph100000/k27.json",
+          "expected": 5.815,
+          "about": "1,185 on random reachable planet-days, 10 spare days: exactly 27 unavoidable"
+        },
+        {
+          "name": "k32",
+          "file": "data/graph100000/k32.json",
+          "expected": 3.434,
+          "about": "1,228 on random reachable planet-days, 10 spare days: exactly 32 unavoidable"
+        }
+      ]
+    },
+    {
+      "name": "graph500000",
+      "tier": "scale",
+      "description": "Very sparse random graph, 500000 planets, 549999 routes; 10 Empire files with the k of graph100000.",
+      "config": "data/graph500000/millennium-falcon.json",
+      "empires": [
+        {
+          "name": "k01",
+          "file": "data/graph500000/k01.json",
+          "expected": 90,
+          "about": "200 on random reachable planet-days, 10 spare days: exactly 1 unavoidable"
+        },
+        {
+          "name": "k03",
+          "file": "data/graph500000/k03.json",
+          "expected": 72.9,
+          "about": "563 on random reachable planet-days, 10 spare days: exactly 3 unavoidable"
+        },
+        {
+          "name": "k05",
+          "file": "data/graph500000/k05.json",
+          "expected": 59.05,
+          "about": "912 on random reachable planet-days, 10 spare days: exactly 5 unavoidable"
+        },
+        {
+          "name": "k06",
+          "file": "data/graph500000/k06.json",
+          "expected": 53.14,
+          "about": "975 on random reachable planet-days, 10 spare days: exactly 6 unavoidable"
+        },
+        {
+          "name": "k07",
+          "file": "data/graph500000/k07.json",
+          "expected": 47.83,
+          "about": "1,026 on random reachable planet-days, 10 spare days: exactly 7 unavoidable"
+        },
+        {
+          "name": "k13",
+          "file": "data/graph500000/k13.json",
+          "expected": 25.42,
+          "about": "1,194 on random reachable planet-days, 10 spare days: exactly 13 unavoidable"
+        },
+        {
+          "name": "k18",
+          "file": "data/graph500000/k18.json",
+          "expected": 15.01,
+          "about": "1,479 on random reachable planet-days, 10 spare days: exactly 18 unavoidable"
+        },
+        {
+          "name": "k25",
+          "file": "data/graph500000/k25.json",
+          "expected": 7.179,
+          "about": "1,724 on random reachable planet-days, 10 spare days: exactly 25 unavoidable"
+        },
+        {
+          "name": "k27",
+          "file": "data/graph500000/k27.json",
+          "expected": 5.815,
+          "about": "1,882 on random reachable planet-days, 10 spare days: exactly 27 unavoidable"
+        },
+        {
+          "name": "k32",
+          "file": "data/graph500000/k32.json",
+          "expected": 3.434,
+          "about": "1,991 on random reachable planet-days, 10 spare days: exactly 32 unavoidable"
         }
       ]
     }
