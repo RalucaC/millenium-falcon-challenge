@@ -97,9 +97,7 @@ def get_encounters_on_graph(config: Config, routes: Iterable[Route], empire: Emp
     hunters, last_hunter_day, start_encounters = _hunters(config, empire)
     neighbours = build_neighbours(routes)
     # No real bound: every reachable state is kept.
-    return _best_on_graph(
-        config, neighbours, countdown, hunters, last_hunter_day, start_encounters, sys.maxsize
-    )
+    return _best_on_graph(config, neighbours, countdown, hunters, last_hunter_day, start_encounters, sys.maxsize)
 
 
 def _hunters(config: Config, empire: Empire) -> tuple[set[tuple[str, int]], int, int]:
@@ -142,7 +140,7 @@ def _best_on_graph(
 
     best_before: dict[tuple[str, int, int], int] = {}  # (planet, day, fuel) -> encounters
     best_after: dict[tuple[str, int, int], int] = {}  # (planet, fuel, encounters) -> day
-    queue: list[tuple[int, int, str, int]] = [] # min-heap ordered by encounters, day, planet, fuel 
+    queue: list[tuple[int, int, str, int]] = []  # min-heap ordered by encounters, day, planet, fuel
 
     def push(planet: str, day: int, fuel: int, encounters: int) -> None:
         # do not push if new state is not valid: too many encounters, or cannot reach the arrival in time
@@ -156,7 +154,7 @@ def _best_on_graph(
                 return
             best_before[key] = encounters
         else:
-        # save all previus best states (in terms of the earliest day)
+            # save all previus best states (in terms of the earliest day)
             key = (planet, fuel, encounters)
             if best_after.get(key, countdown + 1) <= day:
                 return
@@ -176,14 +174,14 @@ def _best_on_graph(
         if planet == arrival:
             return encounters
 
-        # staying on a hunter planet increases the encounters 
+        # staying on a hunter planet increases the encounters
         stay_hit = (planet, day + 1) in hunters
         if day < last_hunter_day:
             push(planet, day + 1, fuel, encounters + stay_hit)  # wait
         if fuel < autonomy:
             push(planet, day + 1, autonomy, encounters + stay_hit)  # refuel
 
-        for next_planet, travel_time in neighbours.get(planet, ()): 
+        for next_planet, travel_time in neighbours.get(planet, ()):
             # push in the queue all neighbors that can be reached with the current fuel
             if travel_time <= fuel:
                 arrival_day = day + travel_time
