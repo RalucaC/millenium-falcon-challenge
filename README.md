@@ -140,7 +140,7 @@ Full results: `fixtures/performance/results/`.
 Measured on an Intel i7-8750H laptop (12 CPUs, 15.5 GiB RAM), Python 3.12.
 ## AI usage
 
-I built this project with Claude Code (Opus 5.5 model) as an assistant, from the plan to the final review. The detailed log of the
+I built this project with Claude Code (Opus 5.5 model) as an assistant, from the plan to the final review (about 15 sessions). The detailed log of the
 planning and the first implementation steps is in `docs/AI_interaction.md`.
 
 **How the work was split:**
