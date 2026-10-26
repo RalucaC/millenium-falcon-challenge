@@ -1,8 +1,0 @@
-# GWS-owned dev image for the Angular app (fileSync: true, `gws up -p dev`).
-# Manifest-only: source arrives at runtime via the synced /app workspace; node_modules is seeded.
-FROM node:22-slim
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
-EXPOSE 4200
-CMD ["npx", "ng", "serve", "--host", "0.0.0.0", "--port", "4200", "--allowed-hosts", "--proxy-config", ".gws/proxy.conf.json"]
