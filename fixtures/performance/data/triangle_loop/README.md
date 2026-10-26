@@ -6,7 +6,7 @@ Best plan loops through off-path planets: needs the full-graph search (phase 2).
 - Planets: 5
 - Routes: 5 rows, 5 usable; travel times 1-1 days
 - Autonomy 10; P0 → P3
-- Files: `fixtures/triangle_loop/`
+- Files: [`fixtures/triangle_loop/`](../../../triangle_loop/)
 
 | Empire file | Countdown | Hunters | Tested | Odds |
 |---|---:|---:|---|---:|

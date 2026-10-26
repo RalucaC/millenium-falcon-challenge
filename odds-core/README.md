@@ -36,27 +36,27 @@ PYTHONPATH=odds-core/src python3 -m odds_core.cli fixtures/examples/millennium-f
 
 ### 3. Run it with Docker Compose
 
-No local Python needed. The `cli` service (not started by `docker compose up`) mounts `./fixtures` read-only as its working directory `/data`, so paths are relative to `fixtures/`:
+No local Python needed. The `cli` service (not started by `docker compose up`) mounts [`./fixtures`](../fixtures) read-only as its working directory `/data`, so paths are relative to [`fixtures/`](../fixtures/):
 
 ```bash
 docker compose run --rm cli examples/millennium-falcon.json examples/example2/empire.json
 # 81
 ```
 
-The image is built on the first run; rebuild it after code changes with `docker compose build cli`. To use other input files, put them under `fixtures/` (or mount another folder with `-v "$PWD/my-input:/data:ro"`).
+The image is built on the first run; rebuild it after code changes with `docker compose build cli`. To use other input files, put them under [`fixtures/`](../fixtures/) (or mount another folder with `-v "$PWD/my-input:/data:ro"`).
 
 ### 4. Use the prebuilt binary (Linux x86_64)
 
-`odds-core/bin/give-me-the-odds-linux-x86_64` is a single-file executable, committed to the repository. It needs Linux x86_64 with glibc 2.36 or newer (Debian 12, Ubuntu 22.04 and later):
+[`odds-core/bin/give-me-the-odds-linux-x86_64`](bin/give-me-the-odds-linux-x86_64) is a single-file executable, committed to the repository. It needs Linux x86_64 with glibc 2.36 or newer (Debian 12, Ubuntu 22.04 and later):
 
 ```bash
 odds-core/bin/give-me-the-odds-linux-x86_64 fixtures/examples/millennium-falcon.json fixtures/examples/example2/empire.json
 # 81
 ```
 
-Same arguments, output and exit codes as `give-me-the-odds`. It is built with PyInstaller from the entry script `odds-core/give_me_the_odds.py`.
+Same arguments, output and exit codes as `give-me-the-odds`. It is built with PyInstaller from the entry script [`odds-core/give_me_the_odds.py`](give_me_the_odds.py).
 
-**Rebuild it after any change to `odds-core/src/`**, and commit it with that change (the binary does not update itself):
+**Rebuild it after any change to [`odds-core/src/`](src/)**, and commit it with that change (the binary does not update itself):
 
 ```bash
 ./odds-core/build-binary.sh
@@ -64,7 +64,7 @@ Same arguments, output and exit codes as `give-me-the-odds`. It is built with Py
 
 ## Examples
 
-`fixtures/examples/` holds the four challenge examples (one shared `millennium-falcon.json` and `universe.db`):
+[`fixtures/examples/`](../fixtures/examples/) holds the four challenge examples (one shared `millennium-falcon.json` and `universe.db`):
 
 | Empire file | Odds |
 |---|---|
@@ -76,18 +76,18 @@ Same arguments, output and exit codes as `give-me-the-odds`. It is built with Py
 ## Tests
 
 Install the dev tools once, from the repository root: `.venv/bin/pip install -e './odds-core[dev]'` (pytest, plus ruff
-and mypy at the backend's versions). Then, from `odds-core/`:
+and mypy at the backend's versions). Then, from [`odds-core/`](./):
 
 ```bash
 ../.venv/bin/pytest                  # all tests
 ../.venv/bin/pytest tests/test_cli.py   # one file (-v lists each test, -k <word> filters by name)
 ```
 
-The suite runs against `src/` (not an installed copy) in under a second. Besides the examples above and `fixtures/triangle_loop/`, it checks `cheapest_paths` against full enumeration of simple paths and `get_encounters` against a plain day-by-day search, on a few thousand random small graphs.
+The suite runs against [`src/`](src/) (not an installed copy) in under a second. Besides the examples above and [`fixtures/triangle_loop/`](../fixtures/triangle_loop/), it checks `cheapest_paths` against full enumeration of simple paths and `get_encounters` against a plain day-by-day search, on a few thousand random small graphs.
 
 ## Lint, format and type check
 
-The tools are configured in `pyproject.toml`. From `odds-core/`:
+The tools are configured in [`pyproject.toml`](pyproject.toml). From [`odds-core/`](./):
 
 ```bash
 ../.venv/bin/ruff check .            # lint (pycodestyle, pyflakes, imports, bugbear, pyupgrade, security, ...)
@@ -96,7 +96,7 @@ The tools are configured in `pyproject.toml`. From `odds-core/`:
 ```
 
 All three, and the tests, must pass before a commit. `ruff check --fix .` applies the safe fixes. The rules are
-the backend's minus the Django ones; in `tests/`, `assert` and `random` are allowed. The backend's `mypy` also
+the backend's minus the Django ones; in [`tests/`](tests/), `assert` and `random` are allowed. The backend's `mypy` also
 checks `odds_core`, since it reads its sources.
 
 
@@ -121,21 +121,21 @@ For large graphs it impacts the performance with 30%.
 | `graph10000` | 10,000 | 10,999 | 5 | 140 ms | 118 ms | 24 MiB |
 | `graph100000` | 100,000 | 109,999 | 10 | 769 ms | 586 ms | 72 MiB |
 | `graph500000` | 500,000 | 549,999 | 10 | 4.68 s | 3.24 s | 284 MiB |
-Measured on my computer, an Intel Core i7-8750H (12 CPUs, 15.5 GiB RAM), Linux 6.14, Python 3.12.3, with `odds-core/perf_cli.py`:
+Measured on my computer, an Intel Core i7-8750H (12 CPUs, 15.5 GiB RAM), Linux 6.14, Python 3.12.3, with [`odds-core/perf_cli.py`](perf_cli.py):
 
 Conclusions:
 - Up to ~10,000 planets a run is dominated by the Python start-up (~55 ms).
 - From 100,000 planets on, reading and checking the routes and building the graph dominate: the input validation (Empire fields and route rows) costs about 25-30% of the run.
 
 ### How to run the performance tests
-- Input datasets are stored in `fixtures/performance/data/`
+- Input datasets are stored in [`fixtures/performance/data/`](../fixtures/performance/data/)
 - Output: The results are stored in `fixtures/performance/results/cli/_timestamp_` as two files: one md doc and one csv.
 
 ```bash
 .venv/bin/python odds-core/perf_cli.py --dataset graph100000
 ```
 
-The `odds-core/perf_cli.py` is a script that runs the cli with the datasets from the codebase.
+The [`odds-core/perf_cli.py`](perf_cli.py) is a script that runs the cli with the datasets from the codebase.
 ```bash
 python3 perf_cli.py --help
 usage: perf_cli.py [-h] [--tier {quick,full,scale}] [--dataset DATASET] [--repeat REPEAT] [--cli {python,binary}]

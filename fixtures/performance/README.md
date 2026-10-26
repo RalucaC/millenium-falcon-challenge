@@ -3,7 +3,7 @@
 Runs the same datasets through the **CLI** and the **backend API** and records time and memory for every
 run, so the two can be compared and tracked over time.
 
-Both sides run the same `odds_core` code (`odds-core/src`) with the same Python. The one difference is the
+Both sides run the same `odds_core` code ([`odds-core/src`](../../odds-core/src)) with the same Python. The one difference is the
 backend's database: it builds its app database once per dataset (`manage.py init_odds`, which stores the
 cheapest paths) and then answers each request from it, while the CLI computes everything on every run.
 
@@ -41,25 +41,25 @@ on top of what the worker already held. Times are medians of the repeats; memory
 
 ## Results
 
-- `results/cli-vs-backend/history.csv`: every measurement of every run, one row each, appended (commit it to keep the
+- [`results/cli-vs-backend/history.csv`](results/cli-vs-backend/history.csv): every measurement of every run, one row each, appended (commit it to keep the
   history). Columns: run id (UTC time), commit and whether the tree had uncommitted changes, machine (CPU),
   Python version, CLI kind, dataset, empire, target, step, repeat, seconds, peak RSS, RSS before (API
   requests), app DB size (API build), odds, expected odds.
-- `results/cli-vs-backend/latest.md`: the report of the last run. Backend setup costs per dataset; CLI vs API time and
+- [`results/cli-vs-backend/latest.md`](results/cli-vs-backend/latest.md): the report of the last run. Backend setup costs per dataset; CLI vs API time and
   memory per dataset and Empire file; after how many requests the backend's one-time build has paid off;
   and the change in time since the previous run **on the same machine** (times from different machines
   are not comparable).
 
 ## Datasets
 
-Listed in `datasets.json` (tier, description, config, Empire files and expected odds). Each dataset also has a
-short `data/<name>/README.md`, written by `generate.py` from the files: data size, planets, routes (usable
+Listed in [`datasets.json`](datasets.json) (tier, description, config, Empire files and expected odds). Each dataset also has a
+short `data/<name>/README.md`, written by [`generate.py`](generate.py) from the files: data size, planets, routes (usable
 and skipped), and for each Empire file its countdown, number of hunters, what they test and the expected odds.
 
 | Dataset | Tier | Graph |
 |---|---|---|
-| `challenge` | quick | The four challenge examples (`fixtures/examples/`) |
-| `triangle_loop` | quick | The loop case that needs the full-graph search (`fixtures/triangle_loop/`) |
+| `challenge` | quick | The four challenge examples ([`fixtures/examples/`](../examples/)) |
+| `triangle_loop` | quick | The loop case that needs the full-graph search ([`fixtures/triangle_loop/`](../triangle_loop/)) |
 | `corner_*` | quick | Eleven small graphs, one per corner case (below) |
 | `dense12` | quick | Complete graph of 12 planets: millions of simple paths, so the 10,000-path soft cap is reached |
 | `graph30`, `graph60` | quick | Sparse random graphs: 30 / 60 planets, 59 / 119 routes |
@@ -100,15 +100,15 @@ Each generated graph has four Empire files:
 - `max_limits`: the input limits, countdown 100,000 and 10,000 hunters (days 0–200);
 - `unreachable`: countdown one day below the fastest path, so the backend answers without reading its paths.
 
-The generated files (`data/`) are committed, so every run and every machine reads exactly the same input.
-To change or add datasets, edit `GRAPHS` in `generate.py` and run (from the repository root):
+The generated files ([`data/`](data/)) are committed, so every run and every machine reads exactly the same input.
+To change or add datasets, edit `GRAPHS` in [`generate.py`](generate.py) and run (from the repository root):
 
 ```bash
 PYTHONPATH=odds-core/src .venv/bin/python fixtures/performance/generate.py            # all
 PYTHONPATH=odds-core/src .venv/bin/python fixtures/performance/generate.py graph60    # only these
 ```
 
-Generation is seeded, so it gives the same files again. The expected odds in `datasets.json` are computed
+Generation is seeded, so it gives the same files again. The expected odds in [`datasets.json`](datasets.json) are computed
 by `odds_core` exactly as the CLI does, and checked against an independent day-by-day search over the raw
 route rows (every Empire file with a countdown up to 5,000 days) and, for most corner cases, against
 hand-computed encounter counts. Any disagreement stops the generation.

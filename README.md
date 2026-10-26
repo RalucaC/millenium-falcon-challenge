@@ -9,7 +9,7 @@ https://github.com/dataiku/millenium-falcon-challenge
 
 The application is deployed at **https://millenium-falcon.getwebstack.com**. Upload an `empire.json` file
 (e.g. one of `fixtures/examples/example*/empire.json`) to get the odds. The deployment is described in
-`k8s/production/README.md`.
+[`k8s/production/README.md`](k8s/production/README.md).
 
 ### Local, with Docker Compose
 
@@ -22,7 +22,7 @@ docker compose up --build
 - Frontend: http://localhost:4200
 - Backend API: http://localhost:8000 (`POST /api/odds` with the Empire JSON as body)
 
-The backend uses the challenge configuration in `backend/input/`.
+The backend uses the challenge configuration in [`backend/input/`](backend/input/).
 
 The CLI executable:
 
@@ -31,49 +31,49 @@ The CLI executable:
 # 81
 ```
 
-Other ways to run the CLI (local install, docker compose) are described in `odds-core/README.md`.
+Other ways to run the CLI (local install, docker compose) are described in [`odds-core/README.md`](odds-core/README.md).
 
 ## Components
 
 ### 1. Angular frontend
-Path: `frontend/`
-Readme: `frontend/README.md`
+Path: [`frontend/`](frontend/)
+Readme: [`frontend/README.md`](frontend/README.md)
 
 ### 2. Django backend
-Path: `backend/`
-Readme: `backend/README.md`
+Path: [`backend/`](backend/)
+Readme: [`backend/README.md`](backend/README.md)
 
 ### 3. CLI and shared algorithm library (`odds_core`)
-Path: `odds-core/`
-Readme: `odds-core/README.md`
+Path: [`odds-core/`](odds-core/)
+Readme: [`odds-core/README.md`](odds-core/README.md)
 
 ### 4. Kubernetes manifests for the production deployment
-Path: `k8s/production/`
-Readme: `k8s/production/README.md`
+Path: [`k8s/production/`](k8s/production/)
+Readme: [`k8s/production/README.md`](k8s/production/README.md)
 
 ### 5. Datasets and output for testing
 Since the challenge did not mention any limits in terms of planets numbers or file limits, I generated datasets up to 500,000 planets.
-Path: `fixtures/`
+Path: [`fixtures/`](fixtures/)
 Including:
-- `fixtures/examples`: the provided examples
-- `fixtures/triangle_loop`: a scenario where the best plan is a loop, better than anything phase 1 of the algorithm finds. See `fixtures/triangle_loop/README.md`
-- `fixtures/performance`: multiple datasets covering corner cases, dense graphs and large graphs (up to 500,000 planets)
-- `fixtures/performance/datasets.json`: a description of each dataset
-- `fixtures/performance/generate.py`: the script used to generate the datasets
-- `fixtures/performance/run.py`: runs the backend and the CLI against the datasets and writes a comparison to `fixtures/performance/results/cli-vs-backend`
-- `fixtures/performance/results`: all the results from `run.py` and from the CLI's own test script `odds-core/perf_cli.py`
+- [`fixtures/examples`](fixtures/examples): the provided examples
+- [`fixtures/triangle_loop`](fixtures/triangle_loop): a scenario where the best plan is a loop, better than anything phase 1 of the algorithm finds. See [`fixtures/triangle_loop/README.md`](fixtures/triangle_loop/README.md)
+- [`fixtures/performance`](fixtures/performance): multiple datasets covering corner cases, dense graphs and large graphs (up to 500,000 planets)
+- [`fixtures/performance/datasets.json`](fixtures/performance/datasets.json): a description of each dataset
+- [`fixtures/performance/generate.py`](fixtures/performance/generate.py): the script used to generate the datasets
+- [`fixtures/performance/run.py`](fixtures/performance/run.py): runs the backend and the CLI against the datasets and writes a comparison to [`fixtures/performance/results/cli-vs-backend`](fixtures/performance/results/cli-vs-backend)
+- [`fixtures/performance/results`](fixtures/performance/results): all the results from `run.py` and from the CLI's own test script [`odds-core/perf_cli.py`](odds-core/perf_cli.py)
 
 ### 6. Documents
-Path: `docs/`
+Path: [`docs/`](docs/)
 The folder contains all the documents generated and used during the implementation of this project.
-- `docs/challenge.md`: the challenge statement
-- `docs/architecture.md`: the general project description
-- `docs/algorithm-review.md`: the description of the algorithm
-- `docs/phase-1-decision.md`: why phase 1 of the algorithm stays simple
-- `docs/implementation-plan.md`: the implementation plan with the technical details
-- `docs/code-review/`: the code review findings written with Claude Code. I then went through the findings, decided which to fix, and fixed them. Anouther round of code review was done by me and is tracked in the commits and later improvements.
-- `docs/AI_interaction.md`: how AI was used in this project
-- `docs/todo.md`: known limitations and next steps
+- [`docs/challenge.md`](docs/challenge.md): the challenge statement
+- [`docs/architecture.md`](docs/architecture.md): the general project description
+- [`docs/algorithm-review.md`](docs/algorithm-review.md): the description of the algorithm
+- [`docs/phase-1-decision.md`](docs/phase-1-decision.md): why phase 1 of the algorithm stays simple
+- [`docs/implementation-plan.md`](docs/implementation-plan.md): the implementation plan with the technical details
+- [`docs/code-review/`](docs/code-review/): the code review findings written with Claude Code. I then went through the findings, decided which to fix, and fixed them. Anouther round of code review was done by me and is tracked in the commits and later improvements.
+- [`docs/AI_interaction.md`](docs/AI_interaction.md): how AI was used in this project
+- [`docs/todo.md`](docs/todo.md): known limitations and next steps
 
 ## Algorithm
 The problem:
@@ -124,8 +124,8 @@ Each request runs in two phases:
 
 ## Performance
 
-Obtained by running: `fixtures/performance/run.py` on the datasets from `fixtures/performance`
-Full results: `fixtures/performance/results/`.
+Obtained by running: [`fixtures/performance/run.py`](fixtures/performance/run.py) on the datasets from [`fixtures/performance`](fixtures/performance)
+Full results: [`fixtures/performance/results/`](fixtures/performance/results/).
 
 | Dataset | Planets / routes | CLI (per run) | Backend: build at startup | Backend: per request |
 |---|---|---:|---:|---:|
@@ -141,7 +141,7 @@ Measured on an Intel i7-8750H laptop (12 CPUs, 15.5 GiB RAM), Python 3.12.
 ## AI usage
 
 I built this project with Claude Code (Opus 5.5 model) as an assistant, from the plan to the final review (about 15 sessions). The detailed log of the
-planning and the first implementation steps is in `docs/AI_interaction.md`.
+planning and the first implementation steps is in [`docs/AI_interaction.md`](docs/AI_interaction.md). Later interactions were not trakked in this file.
 
 **How the work was split:**
 - **Design decisions were mine.** The AI proposed options, pointed out inconsistencies and did most of the writing;
@@ -150,12 +150,12 @@ Key decisions I made or corrected:
   - the hunter rule: every day spent on a planet with hunters counts, including waiting (the AI first assumed waiting was free);
   - storing the cheapest simple paths with their base schedules
   - one pure-Python library shared by the backend and the CLI, so they cannot disagree;
-  - the two-phase search (fast phase over the stored paths, then an exact bounded search), after tracing with the AI why a loop case gave 90% instead of 100% (`fixtures/triangle_loop`);
+  - the two-phase search (fast phase over the stored paths, then an exact bounded search), after tracing with the AI why a loop case gave 90% instead of 100% ([`fixtures/triangle_loop`](fixtures/triangle_loop));
   - building the app database into the Docker image.
-- **Planning:** the AI wrote `docs/implementation-plan.md` in short iterations from `docs/challenge.md` and
-  `docs/architecture.md`; I reviewed each round.
-- **Implementation:** the AI wrote most of the code (`odds-core`, backend, frontend, Docker and Kubernetes files) from the plan, milestone by milestone.
-- **Reviews:** the AI produced the code reviews in `docs/code-review/`; I chose which findings to fix, and did a further round of review myself (tracked in the commits).
+- **Planning:** the AI wrote [`docs/implementation-plan.md`](docs/implementation-plan.md) in short iterations from [`docs/challenge.md`](docs/challenge.md) and
+  [`docs/architecture.md`](docs/architecture.md); I reviewed each round.
+- **Implementation:** the AI wrote most of the code ([`odds-core`](odds-core), backend, frontend, Docker and Kubernetes files) from the plan, milestone by milestone.
+- **Reviews:** the AI produced the code reviews in [`docs/code-review/`](docs/code-review/); I chose which findings to fix, and did a further round of review myself (tracked in the commits).
 - **Testing and performance:** the AI wrote the automated tests, generated the performance datasets and ran the measurements; I chose what to test, what type of graphs to cover (islands, dense, sparse, etc) and how far to push the dataset sizes.
 - **Documentation:** the AI drafted the READMEs and docs; I edited them.
 

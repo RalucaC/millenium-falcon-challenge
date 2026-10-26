@@ -9,7 +9,7 @@ Every route is under `/api/`. Request and response bodies are JSON.
 
 ### `POST /api/odds`
 
-The odds that the Millennium Falcon reaches the destination in time, for the posted Empire data. The universe (routes, autonomy, departure, arrival) is the server's, from `input/`.
+The odds that the Millennium Falcon reaches the destination in time, for the posted Empire data. The universe (routes, autonomy, departure, arrival) is the server's, from [`input/`](input/).
 
 ```bash
 curl -X POST http://localhost:8000/api/odds \
@@ -56,15 +56,15 @@ python3.12 -m venv ../.venv
 
 Requests never read the server inputs directly. They read the **app database** (`db.sqlite3`), which is built from them once, before the server serves anything.
 
-**Inputs** (`input/`):
+**Inputs** ([`input/`](input/)):
 
 - `millennium-falcon.json`: autonomy, departure, arrival, and `routes_db` (the path of the routes database, relative to this file).
 - `universe.db`: the routes database (`ROUTES`: origin, destination, travel time). Opened read-only.
 
 **When it is built:**
 
-- **Local run** (`manage.py runserver`, Docker Compose): at every start, by `mysite/wsgi.py` → `odds.startup.start()` → `odds.loader.populate()`.
-- **Image** (`Dockerfile`): once, at build time (`python manage.py init_odds`). The image sets `ODDS_SKIP_INIT=1`, so the server only reads the file. Changing `input/` means rebuilding the image.
+- **Local run** (`manage.py runserver`, Docker Compose): at every start, by [`mysite/wsgi.py`](mysite/wsgi.py) → `odds.startup.start()` → `odds.loader.populate()`.
+- **Image** ([`Dockerfile`](Dockerfile)): once, at build time (`python manage.py init_odds`). The image sets `ODDS_SKIP_INIT=1`, so the server only reads the file. Changing [`input/`](input/) means rebuilding the image.
 - **By hand:** `../.venv/bin/python manage.py init_odds`.
 
 **What the setup does:**
@@ -92,32 +92,32 @@ Requests open the database read-only (`mode=ro`), so any number of workers can s
 
 ## Configuration
 
-Two settings modules, chosen with `DJANGO_SETTINGS_MODULE`, share `mysite/settings/base.py`:
+Two settings modules, chosen with `DJANGO_SETTINGS_MODULE`, share [`mysite/settings/base.py`](mysite/settings/base.py):
 
 - `mysite.settings.development`: for dev environments (local runs, Docker Compose).
 - `mysite.settings.production`: for prod environments (see [`k8s/production/`](../k8s/production/README.md)).
 
 ## Tests and coverage
 
-API tests in `odds/tests/`. They build the app database from the fixtures in a temporary folder, so they never
+API tests in [`odds/tests/`](odds/tests/). They build the app database from the fixtures in a temporary folder, so they never
 touch `db.sqlite3`:
 - the four challenge examples, no hunters, countdown too short;
-- `fixtures/triangle_loop` (phase 2 needed);
+- [`fixtures/triangle_loop`](../fixtures/triangle_loop) (phase 2 needed);
 - invalid requests: invalid Empire data, invalid JSON, wrong content type, body too large, wrong method, unknown URL;
 - `GET /api/healthz` ready and not ready;
 - `manage.py init_odds` and an invalid server config.
 
 ### Run the tests
 
-Set up the virtualenv once, as in [Run it locally](#with-python) (`requirements-dev.txt` brings `coverage`).
-Then, from `backend/`:
+Set up the virtualenv once, as in [Run it locally](#with-python) ([`requirements-dev.txt`](requirements-dev.txt) brings `coverage`).
+Then, from [`backend/`](./):
 
 ```bash
 ../.venv/bin/python manage.py test                     # all tests
 ```
 
 The suite runs in well under a second. The tests use Django's test runner (no pytest needed) and
-`mysite.settings.development`, like `manage.py`.
+`mysite.settings.development`, like [`manage.py`](manage.py).
 
 ### Line coverage
 
@@ -127,12 +127,12 @@ The suite runs in well under a second. The tests use Django's test runner (no py
 ../.venv/bin/python -m coverage html                 # browsable report in htmlcov/index.html
 ```
 
-Coverage is configured in `pyproject.toml`. 
+Coverage is configured in [`pyproject.toml`](pyproject.toml). 
 Current line coverage: **86%**.
 
 ## Lint, format and type check
 
-The tools come from `requirements-dev.txt` and are configured in `pyproject.toml`:
+The tools come from [`requirements-dev.txt`](requirements-dev.txt) and are configured in [`pyproject.toml`](pyproject.toml):
 
 ```bash
 ../.venv/bin/ruff check .            # lint (pycodestyle, pyflakes, imports, bugbear, Django, security, ...)
@@ -141,23 +141,23 @@ The tools come from `requirements-dev.txt` and are configured in `pyproject.toml
 ```
 
 All three must pass before a commit. `ruff check --fix .` applies the safe fixes. mypy reads
-`odds-core` from `../odds-core/src` and checks it too (it also has its own lint pass, see `odds-core/README.md`).
+[`odds-core`](../odds-core) from [`../odds-core/src`](../odds-core/src) and checks it too (it also has its own lint pass, see [`odds-core/README.md`](../odds-core/README.md)).
 
 ## Dependencies
 
-- `requirements.in`: the direct dependencies, with version ranges. **Edit this file.**
-- `requirements.txt`: the lock file generated from it, with exact versions and hashes for every package (including indirect ones). **Never edit it by hand.** The Docker image installs it with `pip install --require-hashes`.
-- `requirements-dev.txt`: the dev tools (ruff, mypy and its stubs, pip-tools), edited by hand. Exact versions, so everyone gets the same lint and type-check results, but no hashes and no lock: they never reach the Docker image. To upgrade a tool, change its version there.
+- [`requirements.in`](requirements.in): the direct dependencies, with version ranges. **Edit this file.**
+- [`requirements.txt`](requirements.txt): the lock file generated from it, with exact versions and hashes for every package (including indirect ones). **Never edit it by hand.** The Docker image installs it with `pip install --require-hashes`.
+- [`requirements-dev.txt`](requirements-dev.txt): the dev tools (ruff, mypy and its stubs, pip-tools), edited by hand. Exact versions, so everyone gets the same lint and type-check results, but no hashes and no lock: they never reach the Docker image. To upgrade a tool, change its version there.
 
-The lock is generated with [pip-tools](https://pip-tools.readthedocs.io/) (in `requirements-dev.txt`). Use Python 3.12, the version of the Docker image, so the lock matches what the image installs.
+The lock is generated with [pip-tools](https://pip-tools.readthedocs.io/) (in [`requirements-dev.txt`](requirements-dev.txt)). Use Python 3.12, the version of the Docker image, so the lock matches what the image installs.
 
-### Regenerate the lock after editing `requirements.in`
+### Regenerate the lock after editing [`requirements.in`](requirements.in)
 
 ```bash
 ../.venv/bin/pip-compile --generate-hashes --strip-extras requirements.in
 ```
 
-Versions already in `requirements.txt` are kept as long as they still match the ranges in `requirements.in`.
+Versions already in [`requirements.txt`](requirements.txt) are kept as long as they still match the ranges in [`requirements.in`](requirements.in).
 
 ### Upgrade to the newest versions the ranges allow
 
