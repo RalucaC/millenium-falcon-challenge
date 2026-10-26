@@ -3,7 +3,6 @@ dist
 .angular
 .vscode
 .git
-.gws
 coverage
 *.md
 e2e

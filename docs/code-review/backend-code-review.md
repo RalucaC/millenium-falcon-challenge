@@ -72,7 +72,7 @@ limited impact · **Low** = edge case, latent issue or misleading error.
 | B6 | Low | `Reader.paths` uses a plain `zip(stops, days)`: if one stream is shorter, the remaining paths are dropped silently. The `PATH_ID` check only catches misaligned IDs | **Done (found again by ruff B905):** `zip(stops, days, strict=True)` | ✅ |
 | B7 | Low | `open_reader` runs `COMMIT` in a `finally`, and `populate` runs `ROLLBACK` in an `except`. If that statement fails (e.g. SQLite already rolled back after `SQLITE_FULL`), its error replaces the original one | Wrap the cleanup statement in its own `try`, or check `connection.in_transaction` first | ⬜ |
 | B8 | Low | `populate(max_paths=0)` silently uses the default (`max_paths or settings.ODDS_MAX_PATHS`). A non-numeric `ODDS_MAX_PATHS` crashes at settings import with a bare `ValueError`, and `0` or negative only fails later inside `cheapest_paths` | `if max_paths is None`; validate `ODDS_MAX_PATHS >= 1` in settings with a clear `ImproperlyConfigured` | ⬜ |
-| B9 | Low | `load_universe` calls `load_config`, which requires `routes_db` to exist at **runtime**, but the server never reads it at runtime. The source DB must ship with every server, which conflicts with the target layout in `prod_architecture.md` | Validate only the JSON at runtime (e.g. a `check_routes_db=False` flag); keep the full check in `init_odds` | ⬜ |
+| B9 | Low | `load_universe` calls `load_config`, which requires `routes_db` to exist at **runtime**, but the server never reads it at runtime. The source DB must ship with every server, which conflicts with a layout where an init job builds the app DB on a shared volume | Validate only the JSON at runtime (e.g. a `check_routes_db=False` flag); keep the full check in `init_odds` | ⬜ |
 
 ### B1. Stale app database
 
@@ -80,7 +80,7 @@ limited impact · **Low** = edge case, latent issue or misleading error.
 `load_universe` checks only three config fields. Two ways to end up serving wrong odds:
 
 1. `universe.db` changes (new or edited routes) while `db.sqlite3` is not rebuilt. This happens
-   with `ODDS_SKIP_INIT=1` locally, or with the init-job/volume layout in `prod_architecture.md`.
+   with `ODDS_SKIP_INIT=1` locally, or with an init-job/shared-volume layout.
    The server starts with no warning and answers from the old paths.
 2. `ODDS_MAX_PATHS` changes. Results stay correct (phase 2 compensates for missing paths), but
    performance no longer matches the configuration.
@@ -178,7 +178,7 @@ Add them to CI with the linters from Q7.
 3. ~~**B2, B3, B4**~~ ✅, **B5**: one pass over `common/errors.py` and `urls.py` to make every error JSON, each
    with a test.
 4. **B1 + P7 + Q2**: check the source hash and make the DB path configurable. Together they are
-   what the `prod_architecture.md` target needs.
+   what an init-job/shared-volume layout needs.
 5. ~~**P5, P6**~~ ✅, **P8, P9**: health check, pinned dependencies, logging, read-only image.
 6. ~~**Q3–Q7, Q9, Q10**~~ ✅; open: Q1 in `odds-core`, Q2 (with B1).
 7. **P4**, as planned in `todo.md`, once measurements exist.
