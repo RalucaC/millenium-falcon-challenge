@@ -2,7 +2,7 @@ import heapq
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .models import Config, Path, PlanetDay, Route, Stop
+from .models import Config, Path, PlanetDay, Route
 from .pathfinder import build_neighbours, distances_to
 
 DEFAULT_MAX_PATHS = 10_000
@@ -99,7 +99,6 @@ class _Kept:
 
 def _build_path(planets: tuple[str, ...], route_ids: tuple[int, ...], routes: list[Route], autonomy: int) -> Path:
     """Simulates the base schedule: full tank at departure, refuel only when the next leg does not fit, no waits."""
-    stops = [Stop(planets[0], 0)]
     days = [PlanetDay(0, planets[0])]
     day, fuel = 0, autonomy
     for position, route_id in enumerate(route_ids, start=1):
@@ -110,6 +109,5 @@ def _build_path(planets: tuple[str, ...], route_ids: tuple[int, ...], routes: li
             days.append(PlanetDay(day, planets[position - 1]))
         day += travel_time
         fuel -= travel_time
-        stops.append(Stop(planets[position], travel_time))
         days.append(PlanetDay(day, planets[position]))
-    return Path(base_days=day, stops=tuple(stops), days=tuple(days))
+    return Path(base_days=day, days=tuple(days))

@@ -4,7 +4,7 @@ from itertools import groupby
 from pathlib import Path
 
 from django.conf import settings
-from odds_core import Config, PlanetDay, Route, Stop
+from odds_core import Config, PlanetDay, Route
 
 # odds_core.Path is a flight path; `Path` stays pathlib.Path in the backend.
 from odds_core import Path as FlightPath
@@ -18,6 +18,7 @@ CREATE TABLE META (
     AUTONOMY INTEGER NOT NULL,
     DEPARTURE TEXT NOT NULL,
     ARRIVAL TEXT NOT NULL,
+    MIN_TOTAL_DAYS INTEGER,
     SOURCE_SHA256 TEXT NOT NULL,
     BUILT_AT TEXT NOT NULL
 );
@@ -26,42 +27,23 @@ CREATE TABLE ROUTES (
     DESTINATION TEXT NOT NULL CHECK (DESTINATION <> ''),
     TRAVEL_TIME INTEGER NOT NULL CHECK (TRAVEL_TIME > 0)
 );
-CREATE TABLE PATHS (
-    PATH_ID INTEGER PRIMARY KEY,
-    BASE_DAYS INTEGER NOT NULL CHECK (BASE_DAYS >= 0)
-);
-CREATE INDEX PATHS_BY_BASE_DAYS ON PATHS (BASE_DAYS, PATH_ID);
-CREATE TABLE PATH_STOPS (
-    PATH_ID INTEGER NOT NULL REFERENCES PATHS (PATH_ID),
-    POSITION INTEGER NOT NULL,
-    PLANET TEXT NOT NULL,
-    COST INTEGER NOT NULL,
-    PRIMARY KEY (PATH_ID, POSITION)
-);
 CREATE TABLE PATH_DAYS (
-    PATH_ID INTEGER NOT NULL REFERENCES PATHS (PATH_ID),
+    PATH_ID INTEGER NOT NULL,
     DAY INTEGER NOT NULL,
     PLANET TEXT NOT NULL,
     PRIMARY KEY (PATH_ID, DAY)
 );
 """
+# PATH_DAYS holds every stored path: PATH_IDs follow the order of cheapest_paths(), so they are
+# cheapest first, and a path's base days are its last DAY (the arrival). MIN_TOTAL_DAYS is the
+# fastest path's base days (NULL: no path).
 
-# Children first, so the drop order never matters for foreign keys.
-TABLES = ("PATH_DAYS", "PATH_STOPS", "PATHS", "ROUTES", "META")
+# Dropped and recreated by populate(). PATHS: removed table, dropped from older databases.
+TABLES = ("PATH_DAYS", "PATHS", "ROUTES", "META")
 
-_META = "SELECT AUTONOMY, DEPARTURE, ARRIVAL, (SELECT MIN(BASE_DAYS) FROM PATHS) FROM META"
-_STOPS = """
-    SELECT PATHS.PATH_ID, PATHS.BASE_DAYS, PATH_STOPS.PLANET, PATH_STOPS.COST
-    FROM PATHS JOIN PATH_STOPS ON PATH_STOPS.PATH_ID = PATHS.PATH_ID
-    WHERE PATHS.BASE_DAYS <= ?
-    ORDER BY PATHS.BASE_DAYS, PATHS.PATH_ID, PATH_STOPS.POSITION
-"""
-_DAYS = """
-    SELECT PATHS.PATH_ID, PATH_DAYS.DAY, PATH_DAYS.PLANET
-    FROM PATHS JOIN PATH_DAYS ON PATH_DAYS.PATH_ID = PATHS.PATH_ID
-    WHERE PATHS.BASE_DAYS <= ?
-    ORDER BY PATHS.BASE_DAYS, PATHS.PATH_ID, PATH_DAYS.DAY
-"""
+_META = "SELECT AUTONOMY, DEPARTURE, ARRIVAL, MIN_TOTAL_DAYS FROM META"
+# The primary key index gives this order: no sort, rows come as they are read.
+_DAYS = "SELECT PATH_ID, DAY, PLANET FROM PATH_DAYS ORDER BY PATH_ID, DAY"
 
 
 def connect_write(path: Path) -> sqlite3.Connection:
@@ -79,25 +61,25 @@ def connect_read(path: Path) -> sqlite3.Connection:
 
 
 def load_paths(countdown: int) -> Iterator[FlightPath]:
-    """Stored paths with `BASE_DAYS <= countdown`, cheapest first (`PATH_ID` order).
+    """Stored paths with base days `<= countdown`, cheapest first (`PATH_ID` order).
 
-    Streamed: two cursors (stops and days) advance together, so only one path is in
-    memory at a time, and the caller can stop reading at any point.
+    Streamed: rows are grouped by path as they are read, so only one path is in memory at a
+    time, and the caller can stop reading at any point. Reading ends at the first path slower
+    than the countdown: every following one is at least as slow.
     """
     connection = connect_read(Path(settings.APP_DB_PATH))
     try:
-        stops = groupby(connection.execute(_STOPS, (countdown,)), key=lambda row: row[0])
-        days = groupby(connection.execute(_DAYS, (countdown,)), key=lambda row: row[0])
-        # strict: a path missing from one of the two tables raises instead of being dropped silently.
-        for (path_id, stop_group), (days_path_id, day_rows) in zip(stops, days, strict=True):
-            if path_id != days_path_id:
-                raise RuntimeError(f"PATH_STOPS and PATH_DAYS disagree at PATH_ID {path_id}")
-            stop_rows = list(stop_group)
-            yield FlightPath(
-                base_days=stop_rows[0][1],
-                stops=tuple(Stop(planet, cost) for _, _, planet, cost in stop_rows),
-                days=tuple(PlanetDay(day, planet) for _, day, planet in day_rows),
-            )
+        previous = 0
+        for path_id, group in groupby(connection.execute(_DAYS), key=lambda row: row[0]):
+            days = tuple(PlanetDay(day, planet) for _, day, planet in group)
+            base_days = days[-1].day  # the arrival
+            # The early end relies on this order: fail loudly instead of missing paths.
+            if base_days < previous:
+                raise RuntimeError(f"PATH_DAYS is not cheapest first at PATH_ID {path_id}")
+            if base_days > countdown:
+                return
+            previous = base_days
+            yield FlightPath(base_days=base_days, days=days)
     finally:
         connection.close()
 

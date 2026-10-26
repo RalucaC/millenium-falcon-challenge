@@ -18,7 +18,7 @@ def populate() -> int:
     """Builds the app database from the config and its routes database
 
     Reads `millennium-falcon.json` and `routes_db` (read-only), then drops and recreates
-    META, ROUTES, PATHS, PATH_STOPS and PATH_DAYS and writes them in one transaction:
+    META, ROUTES and PATH_DAYS and writes them in one transaction:
     readers never see a mix of old and new data, and a failure keeps the previous data.
     Raises `ImproperlyConfigured` if the config or the routes database is invalid.
     """
@@ -49,19 +49,8 @@ def populate() -> int:
                 "INSERT INTO ROUTES (ORIGIN, DESTINATION, TRAVEL_TIME) VALUES (?, ?, ?)",
                 ((r.origin, r.destination, r.travel_time) for r in routes),
             )
-            # PATH_IDs follow the order of `paths` (BASE_DAYS, planet sequence, route row order).
-            connection.executemany(
-                "INSERT INTO PATHS (PATH_ID, BASE_DAYS) VALUES (?, ?)",
-                ((path_id, path.base_days) for path_id, path in enumerate(paths, start=1)),
-            )
-            connection.executemany(
-                "INSERT INTO PATH_STOPS (PATH_ID, POSITION, PLANET, COST) VALUES (?, ?, ?, ?)",
-                (
-                    (path_id, position, stop.planet, stop.cost)
-                    for path_id, path in enumerate(paths, start=1)
-                    for position, stop in enumerate(path.stops)
-                ),
-            )
+            # PATH_IDs follow the order of `paths` (base days, planet sequence, route row order), so
+            # they are cheapest first: load_paths() relies on it.
             connection.executemany(
                 "INSERT INTO PATH_DAYS (PATH_ID, DAY, PLANET) VALUES (?, ?, ?)",
                 (
@@ -71,11 +60,13 @@ def populate() -> int:
                 ),
             )
             connection.execute(
-                "INSERT INTO META (AUTONOMY, DEPARTURE, ARRIVAL, SOURCE_SHA256, BUILT_AT) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO META (AUTONOMY, DEPARTURE, ARRIVAL, MIN_TOTAL_DAYS, SOURCE_SHA256, BUILT_AT)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     config.autonomy,
                     config.departure,
                     config.arrival,
+                    paths[0].base_days if paths else None,
                     _sha256(routes_db),
                     datetime.now(UTC).isoformat(timespec="seconds"),
                 ),

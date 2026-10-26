@@ -20,14 +20,6 @@ class Route:
 
 
 @dataclass(frozen=True, slots=True)
-class Stop:
-    """One stop of a path. `cost` is the travel time of the leg arriving here (0 for the first stop)."""
-
-    planet: str
-    cost: int
-
-
-@dataclass(frozen=True, slots=True)
 class PlanetDay:
     """A day on which the ship is on a planet on the path's base schedule."""
 
@@ -37,14 +29,14 @@ class PlanetDay:
 
 @dataclass(frozen=True, slots=True)
 class Path:
-    """A simple path from departure to arrival (`PATHS` / `PATH_STOPS` / `PATH_DAYS`).
+    """A simple path from departure to arrival (`PATHS` / `PATH_DAYS`).
 
     `base_days` is the fastest time along the path: jumps plus forced refuel days, no waits.
     `days` is that base schedule: day 0 on departure, every arrival day and every refuel day.
+    It also gives the planet sequence (a refuel day repeats the previous planet).
     """
 
     base_days: int
-    stops: tuple[Stop, ...]
     days: tuple[PlanetDay, ...]
 
 

@@ -1,11 +1,44 @@
 # backend
 
-The Django + DRF API: `POST /api/odds` returns the odds for the posted Empire data, and `GET /api/healthz` reports whether the server is ready. The algorithm comes from the [`odds-core`](../odds-core/README.md) library.
+The Django + DRF API: `POST /api/odds` returns the odds for the posted Empire data. 
+The algorithm comes from the [`odds-core`](../odds-core/README.md) library.
 
-The commands below are run from the `backend/` folder, with the virtual environment at the repository root (`../.venv`).
+## API
+
+Every route is under `/api/`. Request and response bodies are JSON.
+
+### `POST /api/odds`
+
+The odds that the Millennium Falcon reaches the destination in time, for the posted Empire data. The universe (routes, autonomy, departure, arrival) is the server's, from `input/`.
+
+```bash
+curl -X POST http://localhost:8000/api/odds \
+  -H "Content-Type: application/json" \
+  -d '{"countdown": 8, "bounty_hunters": [{"planet": "Hoth", "day": 6}, {"planet": "Hoth", "day": 7}]}'
+```
+
+| Field | Type | |
+|---|---|---|
+| `countdown` | integer, 0 to 100000 | Days before the Death Star destroys the destination |
+| `bounty_hunters` | list (at most 10000) of `{"planet": string, "day": integer ≥ 0}` | Where bounty hunters are, and on which day |
+
+| Status | Body |
+|---|---|
+| 200 | `{"odds": 81}`: a percentage, 0 to 100 |
+| 400 | `{"errors": {"countdown": "must be at least 0", "bounty_hunters[0].day": "is required"}}`: one message per invalid field. The key `""` is the whole request (e.g. invalid JSON) |
+| 413 | `{"errors": {"": "request body too large (at most 2.5 MB)"}}` |
+| 415 | `{"errors": {"": "must be sent as application/json"}}` |
+| 500 | `{"errors": {"": "internal error"}}`: details in the server log only |
+
+### `GET /api/healthz`
+
+Readiness probe: `200 {"status": "ok"}` when the server can answer `POST /api/odds`, else `503 {"errors": {"": "not ready"}}`.
+
+Any other URL gets `404 {"errors": {"": "not found"}}`, and a wrong method `405` with an `Allow` header. Errors are always JSON, never an HTML page.
 
 ## Run it locally
 
+### With Python
 ```bash
 python3.12 -m venv ../.venv
 ../.venv/bin/pip install -r requirements.txt       # app (hash-checked lock)
@@ -16,22 +49,53 @@ python3.12 -m venv ../.venv
 # builds db.sqlite3 from input/ on start, then serves http://localhost:8000/api/odds
 ```
 
-Three separate commands on purpose: as soon as one requirement has a hash, pip checks hashes for everything in the same command, and neither the dev tools (plain pins) nor a local folder have any (`cannot be installed when requiring hashes`). `odds-core` is installed in editable mode (`-e`), so changes to it apply without reinstalling.
+### With Docker compose
+`docker compose up --build backend` from the repository root (runserver; code changes reload).
 
-With Docker instead: `docker compose up --build backend` from the repository root.
+## Startup: the app database
+
+Requests never read the server inputs directly. They read the **app database** (`db.sqlite3`), which is built from them once, before the server serves anything.
+
+**Inputs** (`input/`):
+
+- `millennium-falcon.json`: autonomy, departure, arrival, and `routes_db` (the path of the routes database, relative to this file).
+- `universe.db`: the routes database (`ROUTES`: origin, destination, travel time). Opened read-only.
+
+**When it is built:**
+
+- **Local run** (`manage.py runserver`, Docker Compose): at every start, by `mysite/wsgi.py` → `odds.startup.start()` → `odds.loader.populate()`.
+- **Image** (`Dockerfile.production`): once, at build time (`python manage.py init_odds`). The image sets `ODDS_SKIP_INIT=1`, so the server only reads the file. Changing `input/` means rebuilding the image.
+- **By hand:** `../.venv/bin/python manage.py init_odds`.
+
+**What the setup does:**
+
+1. Reads the config and the routes. It drops self-loops and routes longer than the autonomy, and skips duplicates with a warning. Invalid inputs raise `ImproperlyConfigured`, so the server does not start half-configured.
+2. Computes the cheapest simple paths from departure to arrival (at most 10,000), ordered by `BASE_DAYS`: the travel days plus the forced refuel days, with no waiting.
+3. Drops and recreates all the tables and writes them in one transaction.
+
+**Tables:**
+
+| Table | Role |
+|---|---|
+| `META` | One row: the config the database was built from (`AUTONOMY`, `DEPARTURE`, `ARRIVAL`), `MIN_TOTAL_DAYS` (the fastest path's days; `NULL`: no path), the SHA-256 of `universe.db` and the build time. Requests take the config from here, not from the JSON, so they always match the stored paths. `GET /api/healthz` reads it to decide whether the server is ready |
+| `ROUTES` | The cleaned routes (`ORIGIN`, `DESTINATION`, `TRAVEL_TIME`). Read only by phase 2 (below) |
+| `PATH_DAYS` | Every stored path, as its base schedule: the planet the ship is on (`PLANET`) on each `DAY` (departure, every arrival, every refuel day). `PATH_ID`s are cheapest first. A path's base days are its last `DAY` (the arrival), and a refuel day repeats the previous planet. Matched against the bounty hunters to count encounters |
+
+**How a request uses it** (`POST /api/odds`):
+
+1. `META`: if the countdown is below `MIN_TOTAL_DAYS`, the answer is 0.
+2. **Phase 1:** streams `PATH_DAYS` in `PATH_ID` order (the primary key: no sort), one path at a time, and counts the encounters on each base schedule. It stops at the first path slower than the countdown, or at 0 encounters.
+3. **Phase 2:** only when waiting or detours could avoid more bounty hunters. It searches the whole route graph (`ROUTES`), looking only for results better than phase 1's.
+
+Requests open the database read-only (`mode=ro`), so any number of workers can share the file. `ODDS_APP_DB` changes its location (the Compose dev image puts it in `/tmp`).
+
 
 ## Configuration
 
-Environment variables (all optional):
+Two settings modules, chosen with `DJANGO_SETTINGS_MODULE`, share `mysite/settings/base.py`:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DJANGO_DEBUG` | off | `1` / `true` shows Django's debug pages. Never in production: they list the URL patterns and settings |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | Comma-separated host names the server answers; any other `Host` gets a JSON 400. The SSR proxy forwards the browser's `Host`, so in production this is the public domain, e.g. `millenium-falcon.getwebstack.com,127.0.0.1` (keep `127.0.0.1` for the container `HEALTHCHECK`). A leading dot allows subdomains (`.getwebstack.dev`) |
-| `DJANGO_SECRET_KEY` | random per process | Nothing signs data today (no sessions, CSRF or auth), so a random key is enough. Set it from a secret store as soon as something does |
-| `MILLENNIUM_FALCON_CONFIG` | `input/millennium-falcon.json` | Server config; its `routes_db` is resolved relative to it |
-| `ODDS_APP_DB` | `db.sqlite3` (in `backend/`) | Path of the app database built by `init_odds` and read by requests. The performance suite (`fixtures/performance/`) points it at a temporary file per dataset |
-| `ODDS_SKIP_INIT` | unset (`1` in the image) | `1`: do not rebuild `db.sqlite3` at startup, only read it |
+- `mysite.settings.development`: for dev environments (local runs, Docker Compose).
+- `mysite.settings.production`: for prod environments (see [`k8s/production/`](../k8s/production/README.md)).
 
 ## Lint, format and type check
 
@@ -67,29 +131,3 @@ Versions already in `requirements.txt` are kept as long as they still match the 
 ```bash
 # every package
 ../.venv/bin/pip-compile --generate-hashes --strip-extras --upgrade requirements.in
-
-# one package
-../.venv/bin/pip-compile --generate-hashes --strip-extras --upgrade-package djangorestframework requirements.in
-```
-
-### Install the new lock locally
-
-```bash
-../.venv/bin/pip-sync requirements.txt
-../.venv/bin/pip install -r requirements-dev.txt
-../.venv/bin/pip install -e ../odds-core
-```
-
-`pip-sync` removes every package not in `requirements.txt` (except pip-tools itself), including the other dev tools and `odds-core`, so install them again afterwards.
-
-Commit `requirements.in` with `requirements.txt`, then rebuild the image (`docker compose up --build backend`).
-
-### Base image
-
-The Dockerfile pins the base image by version and digest (`python:3.12.15-slim@sha256:…`). To update it, change both together:
-
-```bash
-docker pull python:3.12-slim
-docker image inspect python:3.12-slim --format '{{index .RepoDigests 0}}'   # the new digest
-docker run --rm python:3.12-slim python --version                          # the new version
-```

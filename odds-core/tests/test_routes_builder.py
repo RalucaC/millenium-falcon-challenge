@@ -8,36 +8,48 @@ from odds_core import DEFAULT_MAX_PATHS, Config, Path, PlanetDay, Route, cheapes
 
 from .conftest import CHALLENGE_ROUTES, config, filtered
 
-
-def summary(paths: list[Path]) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
-    return [(p.base_days, tuple(s.planet for s in p.stops), tuple(s.cost for s in p.stops)) for p in paths]
+Schedule = tuple[tuple[int, str], ...]
 
 
-def reference(routes: list[Route], cfg: Config) -> list[tuple[int, tuple[str, ...], tuple[int, ...]]]:
+def summary(paths: list[Path]) -> list[tuple[int, Schedule]]:
+    """`(base_days, base schedule)`: the schedule also gives the planet sequence and the leg times."""
+    return [(p.base_days, tuple((d.day, d.planet) for d in p.days)) for p in paths]
+
+
+def planets(path: Path) -> list[str]:
+    """The planet sequence: the schedule without the refuel days (they repeat the previous planet)."""
+    return [d.planet for i, d in enumerate(path.days) if i == 0 or d.planet != path.days[i - 1].planet]
+
+
+def reference(routes: list[Route], cfg: Config) -> list[tuple[int, Schedule]]:
     """Every simple path, sorted by the `PATH_ID` key: what the pruned DFS must return."""
     usable = [(i, r) for i, r in enumerate(routes) if r.origin != r.destination and r.travel_time <= cfg.autonomy]
     found = []
 
-    def visit(planets: list[str], route_ids: list[int], day: int, fuel: int) -> None:
+    def visit(planets: list[str], route_ids: list[int], days: list[tuple[int, str]], fuel: int) -> None:
+        day = days[-1][0]
         if planets[-1] == cfg.arrival:
-            found.append((day, tuple(planets), tuple(route_ids)))
+            found.append((day, tuple(planets), tuple(route_ids), tuple(days)))
             return
         for i, r in usable:
             for a, b in ((r.origin, r.destination), (r.destination, r.origin)):
                 if a == planets[-1] and b not in planets:
-                    d, f = (day + 1, cfg.autonomy) if r.travel_time > fuel else (day, fuel)
-                    visit([*planets, b], [*route_ids, i], d + r.travel_time, f - r.travel_time)
+                    refuel = [(day + 1, a)] if r.travel_time > fuel else []
+                    f = cfg.autonomy if refuel else fuel
+                    arrival_day = day + len(refuel) + r.travel_time
+                    visit([*planets, b], [*route_ids, i], [*days, *refuel, (arrival_day, b)], f - r.travel_time)
 
     if cfg.departure == cfg.arrival:
-        return [(0, (cfg.departure,), (0,))]
-    visit([cfg.departure], [], 0, cfg.autonomy)
-    found.sort()
-    return [(d, p, (0, *(routes[i].travel_time for i in ids))) for d, p, ids in found]
+        return [(0, ((0, cfg.departure),))]
+    visit([cfg.departure], [], [(0, cfg.departure)], cfg.autonomy)
+    # Sorted by the PATH_ID key: base days, planet sequence, route row order.
+    found.sort(key=lambda f: f[:3])
+    return [(d, days) for d, _, _, days in found]
 
 
 def test_challenge_paths(challenge_config: Config) -> None:
     paths = cheapest_paths(CHALLENGE_ROUTES, challenge_config)
-    assert [(p.base_days, [s.planet for s in p.stops]) for p in paths] == [
+    assert [(p.base_days, planets(p)) for p in paths] == [
         (8, ["Tatooine", "Hoth", "Endor"]),
         (9, ["Tatooine", "Dagobah", "Hoth", "Endor"]),
         (11, ["Tatooine", "Dagobah", "Endor"]),
@@ -67,19 +79,19 @@ def test_soft_cap_keeps_the_cheapest() -> None:
 
 def test_routes_longer_than_autonomy_are_unusable(tmp_path: pathlib.Path) -> None:
     paths = cheapest_paths(filtered(tmp_path, CHALLENGE_ROUTES, 5), config(autonomy=5))
-    assert [[s.planet for s in p.stops] for p in paths] == []  # every path starts with a 6-day route
+    assert paths == []  # every path starts with a 6-day route
 
 
 def test_departure_is_arrival() -> None:
     paths = cheapest_paths(CHALLENGE_ROUTES, config(arrival="Tatooine"))
-    assert summary(paths) == [(0, ("Tatooine",), (0,))]
+    assert summary(paths) == [(0, ((0, "Tatooine"),))]
 
 
 def test_parallel_routes_give_one_path_each() -> None:
     routes = [Route("A", "B", 2), Route("B", "A", 1)]
     assert summary(cheapest_paths(routes, config(departure="A", arrival="B"))) == [
-        (1, ("A", "B"), (0, 1)),
-        (2, ("A", "B"), (0, 2)),
+        (1, ((0, "A"), (1, "B"))),
+        (2, ((0, "A"), (2, "B"))),
     ]
 
 
