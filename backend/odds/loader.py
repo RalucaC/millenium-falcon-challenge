@@ -27,7 +27,7 @@ def populate() -> int:
 
     with _server_input_errors(config_path):
         config, routes_db = load_config(config_path)
-        routes = read_routes(routes_db, config.autonomy)  # logs the skipped rows
+        routes = read_routes(routes_db, config.autonomy)
 
     paths = cheapest_paths(routes, config)
     if not paths:

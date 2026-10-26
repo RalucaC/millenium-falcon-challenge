@@ -9,11 +9,11 @@ def read_routes(db_path: Path, autonomy: int) -> list[Route]:
     """Reads `ROUTES` from a SQLite file, read-only, in row order.
 
     The query drops self-loops and routes longer than `autonomy` (a jump cannot exceed a full
-    tank), without a warning; it also drops rows where either comparison is not true, such as a
+    tank); it also drops rows where either comparison is not true, such as a
     NULL planet or a NULL or text travel time. Invalid rows left (empty planet; travel time not
     a positive integer) raise `InvalidInput` naming every bad row. Duplicates (same planets in
     either order and same travel time as an earlier row, since routes are undirected; the first
-    row is kept) are skipped with a logged warning.
+    row is kept) are skipped.
     """
     db_path = Path(db_path).resolve()
     if not db_path.is_file():

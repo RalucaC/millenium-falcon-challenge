@@ -40,7 +40,7 @@ def _run(config_path: str | Path, empire_path: str | Path) -> int | float:
 
     try:
         # routes_db is resolved relative to millennium-falcon.json, so its problems belong to that file.
-        routes = read_routes(routes_db, config.autonomy)  # logs the skipped rows
+        routes = read_routes(routes_db, config.autonomy)
     except InvalidInput as error:
         raise _InputErrors([(Path(config_path), error)]) from None
 
