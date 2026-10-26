@@ -64,7 +64,7 @@ Requests never read the server inputs directly. They read the **app database** (
 **When it is built:**
 
 - **Local run** (`manage.py runserver`, Docker Compose): at every start, by `mysite/wsgi.py` → `odds.startup.start()` → `odds.loader.populate()`.
-- **Image** (`Dockerfile.production`): once, at build time (`python manage.py init_odds`). The image sets `ODDS_SKIP_INIT=1`, so the server only reads the file. Changing `input/` means rebuilding the image.
+- **Image** (`Dockerfile`): once, at build time (`python manage.py init_odds`). The image sets `ODDS_SKIP_INIT=1`, so the server only reads the file. Changing `input/` means rebuilding the image.
 - **By hand:** `../.venv/bin/python manage.py init_odds`.
 
 **What the setup does:**
