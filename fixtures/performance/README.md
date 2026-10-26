@@ -41,11 +41,11 @@ on top of what the worker already held. Times are medians of the repeats; memory
 
 ## Results
 
-- `results/history.csv`: every measurement of every run, one row each, appended (commit it to keep the
+- `results/cli-vs-backend/history.csv`: every measurement of every run, one row each, appended (commit it to keep the
   history). Columns: run id (UTC time), commit and whether the tree had uncommitted changes, machine (CPU),
   Python version, CLI kind, dataset, empire, target, step, repeat, seconds, peak RSS, RSS before (API
   requests), app DB size (API build), odds, expected odds.
-- `results/latest.md`: the report of the last run. Backend setup costs per dataset; CLI vs API time and
+- `results/cli-vs-backend/latest.md`: the report of the last run. Backend setup costs per dataset; CLI vs API time and
   memory per dataset and Empire file; after how many requests the backend's one-time build has paid off;
   and the change in time since the previous run **on the same machine** (times from different machines
   are not comparable).

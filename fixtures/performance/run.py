@@ -9,8 +9,8 @@ Run from the repository root with the project's virtualenv (it needs Django, DRF
 
 Both sides run the same odds_core code (odds-core/src) with the same Python; the only difference is
 that the backend builds its app database once per dataset and then serves requests from it, while the
-CLI recomputes everything on every run. Every measurement is appended to results/history.csv and the
-comparison for this run is written to results/latest.md. Exit code 1 if any odds differ.
+CLI recomputes everything on every run. Every measurement is appended to results/cli-vs-backend/history.csv and the
+comparison for this run is written to results/cli-vs-backend/latest.md. Exit code 1 if any odds differ.
 """
 
 import argparse
@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BACKEND = ROOT / "backend"
 BINARY = ROOT / "odds-core" / "bin" / "give-me-the-odds-linux-x86_64"
-RESULTS = HERE / "results"
+RESULTS = HERE / "results" / "cli-vs-backend"
 TIERS = ["quick", "full", "scale"]  # each tier includes the ones before it
 HISTORY = RESULTS / "history.csv"
 COLUMNS = [
@@ -234,7 +234,7 @@ def machine() -> str:
 
 
 def append_history(run: Run, meta: dict[str, str]) -> None:
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     new_file = not HISTORY.exists()
     with HISTORY.open("a", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
@@ -284,7 +284,7 @@ def fmt_mem(kib: int) -> str:
 def write_report(
     run: Run, meta: dict[str, str], datasets: list[dict], args: argparse.Namespace, previous: dict
 ) -> bool:
-    """Writes results/latest.md and prints it. Returns False if any odds differ."""
+    """Writes results/cli-vs-backend/latest.md and prints it. Returns False if any odds differ."""
     ok = True
     lines = [
         f"# Performance run {run.run_id}",
@@ -389,7 +389,7 @@ def write_report(
         "",
     ]
     report = "\n".join(lines)
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "latest.md").write_text(report, encoding="utf-8")
     print("\n" + report)
     return ok
@@ -411,7 +411,7 @@ def main() -> int:
         default="python",
         help="python: odds-core/src (default); binary: the PyInstaller executable",
     )
-    parser.add_argument("--no-history", action="store_true", help="do not append to results/history.csv")
+    parser.add_argument("--no-history", action="store_true", help="do not append to results/cli-vs-backend/history.csv")
     args = parser.parse_args()
 
     manifest = json.loads((HERE / "datasets.json").read_text())["datasets"]
