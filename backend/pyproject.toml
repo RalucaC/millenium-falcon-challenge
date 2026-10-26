@@ -33,4 +33,4 @@ mypy_path = "../odds-core/src"
 exclude = ["^odds/migrations/"]
 
 [tool.django-stubs]
-django_settings_module = "mysite.settings"
+django_settings_module = "mysite.settings.development"

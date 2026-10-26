@@ -1,11 +1,12 @@
+"""Settings shared by every environment. Use development.py or production.py, not this module."""
+
 import os
-import secrets
 from pathlib import Path
 from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -23,18 +24,7 @@ def _env_list(name: str, default: str) -> list[str]:
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-# Off unless asked for: the debug pages list the URL patterns and settings.
-DEBUG = _env_bool("DJANGO_DEBUG", False)
-
-# Nothing signs data that must survive a restart or be shared between workers (no sessions, CSRF
-# tokens, auth or messages), so without DJANGO_SECRET_KEY each process uses a random key.
-# Set DJANGO_SECRET_KEY (from a secret store) as soon as something signs data.
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
-
-# The SSR proxy forwards the browser's Host header unchanged, so this lists the public host names.
-# Defaults: local runs, Docker Compose (Host "localhost:4000"; the port is ignored), the container
-# HEALTHCHECK (127.0.0.1) and calls between containers (backend). A leading dot allows subdomains.
-ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,backend")
+DEBUG = False
 
 # No django.contrib.auth / contenttypes: there is no Django database, and DRF needs neither
 # (no authentication, UNAUTHENTICATED_USER = None).
@@ -87,6 +77,11 @@ LOGGING = {
     "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {
+        # With DEBUG off, Django's default config prints nothing: keep 5xx outside the DRF views
+        # and rejected Host headers (DisallowedHost) in the server log. Not the whole "django"
+        # logger: that would hide runserver's request and reload lines.
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "odds": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "common": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
