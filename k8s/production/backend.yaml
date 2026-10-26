@@ -1,0 +1,54 @@
+# Django API (gunicorn, production settings from the image). Internal: only the frontend calls it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      imagePullSecrets:
+      - name: getwebstack-registry
+      containers:
+      - name: backend
+        image: registry.getwebstack.com/millenium-falcon-backend:IMAGE_TAG
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DJANGO_ALLOWED_HOSTS
+          value: "millenium-falcon.getwebstack.com,127.0.0.1"
+        - name: DJANGO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: backend-secrets
+              key: django-secret-key
+        # The probe would send the pod IP as Host, which ALLOWED_HOSTS rejects (400).
+        readinessProbe:
+          httpGet:
+            path: /api/healthz
+            port: 8000
+            httpHeaders:
+            - name: Host
+              value: 127.0.0.1
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+---
+# Named `backend`, so the frontend reaches it at http://backend:8000 as in Docker Compose.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: backend
+  ports:
+  - port: 8000

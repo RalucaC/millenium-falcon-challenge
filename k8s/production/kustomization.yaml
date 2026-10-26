@@ -1,0 +1,11 @@
+# Applies everything in the millenium-falcon namespace. The images keep the IMAGE_TAG placeholder:
+# replace it when deploying (see README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: millenium-falcon
+resources:
+  - namespace.yaml
+  - sealed-backend-secrets.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml

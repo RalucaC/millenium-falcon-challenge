@@ -1,0 +1,24 @@
+# Public entry: Traefik routes the host to the frontend; cert-manager gets the TLS certificate.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - millenium-falcon.getwebstack.com
+    secretName: millenium-falcon-tls
+  rules:
+  - host: millenium-falcon.getwebstack.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              number: 4000

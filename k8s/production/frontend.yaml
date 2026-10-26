@@ -1,0 +1,46 @@
+# Angular SSR server: serves the app and forwards /api/ to the backend.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      imagePullSecrets:
+      - name: getwebstack-registry
+      containers:
+      - name: frontend
+        image: registry.getwebstack.com/millenium-falcon-frontend:IMAGE_TAG
+        ports:
+        - containerPort: 4000
+        env:
+        - name: API_URL
+          value: "http://backend:8000"
+        - name: NG_ALLOWED_HOSTS
+          value: "millenium-falcon.getwebstack.com"
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 4000
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector:
+    app: frontend
+  ports:
+  - port: 4000
