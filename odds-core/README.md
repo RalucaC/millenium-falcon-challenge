@@ -62,8 +62,6 @@ Same arguments, output and exit codes as `give-me-the-odds`. It is built with Py
 ./odds-core/build-binary.sh
 ```
 
-The script needs only Docker. It builds in a pinned Debian bookworm Python image with a pinned PyInstaller version (the older glibc there is what lets the binary run on more systems), then runs example 2 with the result. It leaves no `build/`, `dist/` or `.spec` behind.
-
 ## Examples
 
 `fixtures/examples/` holds the four challenge examples (one shared `millennium-falcon.json` and `universe.db`):

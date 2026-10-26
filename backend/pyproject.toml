@@ -34,3 +34,12 @@ exclude = ["^odds/migrations/"]
 
 [tool.django-stubs]
 django_settings_module = "mysite.settings.development"
+
+[tool.coverage.run]
+# Line coverage of the backend code; odds_core has its own tests (odds-core/tests).
+source = ["common", "mysite", "odds"]
+omit = ["*/tests/*", "*/migrations/*", "manage.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

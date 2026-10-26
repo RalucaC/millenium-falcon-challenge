@@ -5,3 +5,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+
+# Coverage data and reports
+.coverage
+htmlcov/

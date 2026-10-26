@@ -22,7 +22,7 @@ class OddsView(APIView):
 
         # Read configs and the fastest path's days
         config, min_total_days = load_config()
-        
+
         # Early exit when even the fastest path is too slow
         if min_total_days is None or empire.countdown < min_total_days:
             return Response({"odds": compute_odds(None)})

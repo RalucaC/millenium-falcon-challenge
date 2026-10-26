@@ -97,6 +97,39 @@ Two settings modules, chosen with `DJANGO_SETTINGS_MODULE`, share `mysite/settin
 - `mysite.settings.development`: for dev environments (local runs, Docker Compose).
 - `mysite.settings.production`: for prod environments (see [`k8s/production/`](../k8s/production/README.md)).
 
+## Tests and coverage
+
+API tests in `odds/tests/`. They build the app database from the fixtures in a temporary folder, so they never
+touch `db.sqlite3`:
+- the four challenge examples, no hunters, countdown too short;
+- `fixtures/triangle_loop` (phase 2 needed);
+- invalid requests: invalid Empire data, invalid JSON, wrong content type, body too large, wrong method, unknown URL;
+- `GET /api/healthz` ready and not ready;
+- `manage.py init_odds` and an invalid server config.
+
+### Run the tests
+
+Set up the virtualenv once, as in [Run it locally](#with-python) (`requirements-dev.txt` brings `coverage`).
+Then, from `backend/`:
+
+```bash
+../.venv/bin/python manage.py test                     # all tests
+```
+
+The suite runs in well under a second. The tests use Django's test runner (no pytest needed) and
+`mysite.settings.development`, like `manage.py`.
+
+### Line coverage
+
+```bash
+../.venv/bin/python -m coverage run manage.py test   # run the tests, record coverage in .coverage
+../.venv/bin/python -m coverage report               # per-file table, with the missing lines
+../.venv/bin/python -m coverage html                 # browsable report in htmlcov/index.html
+```
+
+Coverage is configured in `pyproject.toml`. 
+Current line coverage: **86%**.
+
 ## Lint, format and type check
 
 The tools come from `requirements-dev.txt` and are configured in `pyproject.toml`:
