@@ -6,45 +6,24 @@ services:
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
-    # `docker compose watch` rebuilds and restarts the service when its sources change.
-    develop:
-      watch:
-        - action: rebuild
-          path: ./backend
-          ignore:
-            - db.sqlite3
-            - "**/__pycache__"
-        - action: rebuild
-          path: ./odds-core
-          ignore:
-            - "**/__pycache__"
-            - "**/*.egg-info"
-            - "**/.pytest_cache"
+    volumes:
+      - ./backend:/app/backend
+      - ./odds-core/src:/app/odds-core/src
 
-  # Angular SSR server; the browser only talks to this origin (it forwards /api/ to the backend).
+  # Angular dev server: http://localhost:4200;
   frontend:
     build: ./frontend
     ports:
-      - "4000:4000"
+      - "4200:4200"
     environment:
-      API_URL: http://backend:8000
+      # Host names SSR renders for: in a container `ng serve` does not allow localhost by itself.
       NG_ALLOWED_HOSTS: localhost
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
     depends_on:
-      # Wait for the backend's HEALTHCHECK (GET /api/healthz), not just for its container to start.
-      backend:
-        condition: service_healthy
-    develop:
-      watch:
-        - action: rebuild
-          path: ./frontend
-          ignore:
-            - node_modules/
-            - dist/
-            - .angular/
+      - backend
 
-  # give-me-the-odds CLI, built from the same odds_core library as the backend.
-  # Not started by `docker compose up`; run it with, e.g.:
-  #   docker compose run --rm cli examples/millennium-falcon.json examples/example2/empire.json
   cli:
     build:
       context: .
