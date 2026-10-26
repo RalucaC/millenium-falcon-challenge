@@ -28,7 +28,7 @@ Skipped:
 
    This gives the fastest possible time for that path, with no waiting and ignoring hunters.
 6. **Soft cap.** Keep only the `max_paths` paths with the lowest `BASE_DAYS` (default 10,000), using a max-heap ordered by `(BASE_DAYS, planet sequence, route row ids)`, the `PATH_ID` order, so ties at the cutoff never depend on DFS order. Once the heap is full, a partial path (not yet at the arrival) is pruned if its base days are `>=` the worst kept path's `BASE_DAYS` (any extension adds at least one day).
-7. **Store** the kept paths in `PATHS` / `PATH_STOPS`, ordered by `BASE_DAYS`, and their base-schedule days in `PATH_DAYS`: one row `(PATH_ID, DAY, PLANET)` for every day the ship is on a planet on the base schedule (day 0 on `departure`, each arrival day, each refuel day; days in hyperspace have no row). `min_total_days` is the lowest `BASE_DAYS`.
+7. **Store** the kept paths in `PATH_DAYS`, with `PATH_ID`s cheapest first (by `BASE_DAYS`): one row `(PATH_ID, DAY, PLANET)` for every day the ship is on a planet on the base schedule (day 0 on `departure`, each arrival day, each refuel day; days in hyperspace have no row). The schedule also gives the planet sequence, and a path's `BASE_DAYS` is its last `DAY` (the arrival), so neither is stored separately. `min_total_days` (the lowest `BASE_DAYS`) is stored in `META`.
 
 On the challenge graph (autonomy 6, Tatooine → Endor) this gives 4 paths:
 
@@ -61,7 +61,7 @@ Base-schedule days (`PATH_DAYS`, 18 rows):
    - Any move that ends after the countdown is dropped.
    - **Encounter rule:** the ship's location is tracked for each day and compared with the hunter locations for that day. One encounter for every day `d` on which the ship is on planet `p` and `(p, d)` is a hunter cell, whether it arrived, refuelled or waited there. Waiting means the ship is on the planet on the current day and the next day; it counts only for the days when hunters are there. Days in hyperspace never count. Day 0 on `departure` counts like any other day.
    - Each move ends on a new day, so the arrival day is counted by the move that brings the ship there, and a wait or refuel only adds the next day.
-11. **Phase 1 (stored paths, fast).** Paths are streamed from the DB, cheapest first (`BASE_DAYS <= countdown` only), with their `PATH_STOPS` and `PATH_DAYS`. For each path:
+11. **Phase 1 (stored paths, fast).** Paths are streamed from `PATH_DAYS` in `PATH_ID` order (cheapest first); reading ends at the first path with `BASE_DAYS > countdown`. For each path:
     - **Base-schedule count:** count the `PATH_DAYS` rows whose `(PLANET, DAY)` is a hunter cell. The base schedule fits the countdown, so it is a real plan and the count is an upper bound for this path. If it is 0, return 100 (no search). Otherwise `k1 = min(k1, count)`.
     - No waits or early refuels are tried here: phase 2 covers them (see `docs/phase-1-decision.md`).
     - `k1` = the minimum base-schedule count over all paths.
