@@ -8,7 +8,7 @@ Run from anywhere with the project's virtualenv (only the standard library is ne
     .venv/bin/python odds-core/perf_cli.py --dataset graph60 --repeat 5
     .venv/bin/python odds-core/perf_cli.py --cli binary       # the PyInstaller executable
 
-Every run writes fixtures/performance/results/<timestamp>/report.md (machine, commit, a table of the
+Every run writes fixtures/performance/results/cli/<timestamp>/report.md (machine, commit, a table of the
 times per dataset and empire) and samples.csv (every measurement). Exit code 1 if any odds differ from
 the expected value of the dataset.
 """
@@ -29,7 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PERFORMANCE = ROOT / "fixtures" / "performance"
-RESULTS = PERFORMANCE / "results"
+RESULTS = PERFORMANCE / "results" / "cli"
 BINARY = HERE / "bin" / "give-me-the-odds-linux-x86_64"
 TIERS = ["quick", "full", "scale"]  # each tier includes the ones before it
 

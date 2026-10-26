@@ -131,7 +131,7 @@ Conclusions:
 
 ### How to run the performance tests
 - Input datasets are stored in `fixtures/performance/data/`
-- Output: The results are stored in `fixtures/performance/results/_timestamp_` as two files: one md doc and one csv.
+- Output: The results are stored in `fixtures/performance/results/cli/_timestamp_` as two files: one md doc and one csv.
 
 ```bash
 .venv/bin/python odds-core/perf_cli.py --dataset graph100000
